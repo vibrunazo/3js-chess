@@ -1,5 +1,5 @@
 """blender -b --factory-startup --python tools/blender/islands.py -- [village ...]
-Builds public/models/island_<village>.glb: a floating island with a flat place for the board in the middle and the
+Builds art/island_<village>.blend and public/models/island_<village>.glb: a floating island with a flat place for the board in the middle and the
 village around it, made of KayKit props (CC0) and a few shapes of our own. The game shows it around the board and,
 smaller, on the map. Colours are baked into the vertices, so an island is one or two draw calls.
 
@@ -10,9 +10,10 @@ from math import cos, sin, pi, tau
 from mathutils import Matrix, Vector, noise
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from kk import KIT, srgb, linear, place, luma
+import blend
 
 FILES = {os.path.basename(f)[:-5].lower(): f for f in glob.glob(os.path.join(KIT, '*', '**', '*.gltf'), recursive=True)}
-OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'public', 'models'))
+VILLAGES = ('humans', 'orcs', 'undead', 'frost', 'dragons')
 HEX_WINTER = 'hexagons_medieval_Winter.png'
 HEX_FALL = 'hexagons_medieval_Fall.png'
 
@@ -86,14 +87,14 @@ class Island:
     def put(self, name, x, y, z=0, turn=0, s=1.0, tint=None):
         """A KayKit prop; turn in degrees, 0 = its front towards the player."""
         for me in self.proto(name, tint):
-            o = bpy.data.objects.new(name, me.copy()); bpy.context.collection.objects.link(o)
-            o.data.transform(place((x, y, z), (0, 0, turn)) @ Matrix.Diagonal((s, s, s, 1))); self.parts.append(o)
+            o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+            o.matrix_world = place((x, y, z), (0, 0, turn)) @ Matrix.Diagonal((s, s, s, 1)); self.parts.append(o)
 
     def add(self, bm, colour, matrix=None, glow=False, smooth=True, colours=None, grad=(.85, 1.08)):
         if matrix is not None: bmesh.ops.transform(bm, matrix=matrix, verts=bm.verts)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         if len(bm.faces) == 1 and bm.faces[:][0].normal.z < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)  # a lone face lies on the ground
-        me = bpy.data.meshes.new('own'); bm.to_mesh(me); bm.free()
+        me = bpy.data.meshes.new(blend.label(plain=VILLAGES)); bm.to_mesh(me); bm.free()
         z = [v.co.z for v in me.vertices]; lo, hi = min(z), max(max(z), min(z) + 1e-4)
         col = np.zeros((len(me.loops), 3))
         for p in me.polygons:
@@ -103,7 +104,7 @@ class Island:
         self.store(me, col, 'glow' if glow else 'paint')
         if smooth: me.set_sharp_from_angle(angle=math.radians(32))
         else: me.polygons.foreach_set('use_smooth', [False] * len(me.polygons))
-        o = bpy.data.objects.new('own', me); bpy.context.collection.objects.link(o); self.parts.append(o)
+        o = bpy.data.objects.new(me.name, me); bpy.context.collection.objects.link(o); self.parts.append(o)
 
     def ball(self, c, r, colour, seg=10, rings=7, **k):
         r = (r,) * 3 if isinstance(r, (int, float)) else r
@@ -158,19 +159,8 @@ class Island:
         self.put(name, x, y, z, turn, s, tint); self.taken.append((x, y, keep))
 
     def finish(self):
-        bpy.ops.object.select_all(action='DESELECT'); path = os.path.join(OUT, f'island_{self.name}.glb')
-        groups = {k: [o for o in self.parts if o.data.materials[0].name == k] for k in ('paint', 'glow')}
-        for kind, obs in groups.items():
-            if not obs: continue
-            bpy.ops.object.select_all(action='DESELECT')
-            for o in obs: o.select_set(True)
-            bpy.context.view_layer.objects.active = obs[0]
-            if len(obs) > 1: bpy.ops.object.join()
-            obs[0].name = obs[0].data.name = f'{self.name}_{kind}'
-            print(f'BUILT island {self.name} {kind}: {sum(len(p.vertices) - 2 for p in obs[0].data.polygons)} tris')
-        bpy.ops.object.select_all(action='SELECT')
-        bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_animations=False, export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_texcoords=False)
-        print(f'BUILT {os.path.getsize(path) // 1024} KB')
+        blend.save(f'island_{self.name}', 13, (0, 0, 0))
+        blend.export_island(f'island_{self.name}', self.parts)
 
 
 def shade(hexa, k=1.0):
@@ -305,5 +295,5 @@ def dragons():
 
 
 if __name__ == '__main__':
-    want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['humans', 'orcs', 'undead', 'frost', 'dragons']
+    want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else VILLAGES
     for w in want: globals()[w]()

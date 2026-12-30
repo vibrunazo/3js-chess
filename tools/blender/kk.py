@@ -6,8 +6,9 @@ parts are appended from its .blend files into an empty scene, never saved back.
 A character is made of
   take()   body parts of a KayKit character, repainted swatch by swatch, optionally reshaped
   ball/cyl/box/cone/tube/prism/lathe...   new parts, painted with KayKit's bottom-dark, top-light gradient
-Every part is skinned to the rig, colours are stored per corner (no textures), and everything is joined into one
-mesh with up to three materials: `paint`, `team` (tinted by the game with the owner's colour) and `glow`.
+Every part is skinned to the rig, and colours are stored per corner (no textures). blend.py saves the parts as a .blend
+and joins them into the game's model, with up to three materials: `paint`, `team` (tinted by the game with the owner's
+colour) and `glow`.
 
 Blender space: Z up, the character faces -Y, its right hand is at -X.
 """
@@ -15,6 +16,7 @@ import bpy, bmesh, glob, math, os, sys
 import numpy as np
 from math import cos, sin, pi, tau
 from mathutils import Matrix, Vector, Euler, Quaternion
+import blend
 
 KIT = os.environ.get('KAYKIT', '')
 if not os.path.isdir(KIT):
@@ -73,6 +75,7 @@ class Character:
         with bpy.data.libraries.load(find(SOURCES[donor])) as (a, b):
             b.objects = [n for n in a.objects if n.startswith('Rig_')]
         self.rig = b.objects[0]
+        self.rig.data = self.rig.data.copy()  # a copy doesn't remember which file it came from
         self.rig.data.pose_position = 'REST'
         self.rig.animation_data_clear()
         bpy.context.collection.objects.link(self.rig)
@@ -117,7 +120,7 @@ class Character:
             if o is None:
                 raise KeyError(f'{donor}_{part} not in {sorted(src)}')
             me = o.data.copy()
-            ob = bpy.data.objects.new(f'{self.name}_{part}', me)
+            ob = bpy.data.objects.new(part, me)
             bpy.context.collection.objects.link(ob)
             for g in o.vertex_groups:
                 ob.vertex_groups.new(name=g.name)
@@ -202,7 +205,7 @@ class Character:
             edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle() > math.radians(30)]
             bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, affect='EDGES', clamp_overlap=True)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        me = bpy.data.meshes.new(f'{self.name}_new')
+        me = bpy.data.meshes.new(blend.label(plain=('pawn', 'knight', 'bishop', 'rook', 'queen', 'king')))
         bm.to_mesh(me); bm.free()
         ob = bpy.data.objects.new(me.name, me)
         bpy.context.collection.objects.link(ob)
@@ -354,42 +357,20 @@ class Character:
         return _Held(self, bone, place(c, rot) @ Matrix.Diagonal((scale, scale, scale, 1)))
 
     # -- export --------------------------------------------------------------------------------------------
-    def finish(self, path):
+    def finish(self):
+        """Writes art/<name>.blend, with every part still on its own, and the game's public/models/<name>.glb."""
         for o in [o for o in bpy.data.objects if o not in self.parts and o is not self.rig]:
             bpy.data.objects.remove(o)
-        bpy.ops.object.select_all(action='DESELECT')
+        self.rig.name = self.rig.data.name = 'rig'
+        self.rig.data.pose_position = 'POSE'
         for o in self.parts:
-            o.select_set(True)
-        body = self.parts[0]
-        bpy.context.view_layer.objects.active = body
-        if len(self.parts) > 1:
-            bpy.ops.object.join()
-        body.name = body.data.name = self.name
-        body.data.color_attributes.active_color = body.data.color_attributes['Col']
-        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
-        for v in body.data.vertices:
-            assert v.groups, 'a vertex without a bone'
-        body.parent = self.rig
-        body.modifiers.clear()
-        body.modifiers.new('rig', 'ARMATURE').object = self.rig
-        tris, tall = len(body.data.polygons), max(v.co.z for v in body.data.vertices)
-        # one mesh per material: the exporter loses the colours of a mesh's second and third material
-        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')
-        meshes = [o for o in bpy.data.objects if o.type == 'MESH']
-        for o in meshes:
-            slot = o.data.polygons[0].material_index
-            kind = o.data.materials[slot].name.split('.')[0]
-            o.data.materials.clear(); o.data.materials.append(self.mats[kind])
-            o.name = o.data.name = f'{self.name}_{kind}'
-            o.select_set(True)
-        self.rig.select_set(True)
-        self.rig.name = 'rig'
-        bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_animations=False,
-                                  export_def_bones=True, export_rest_position_armature=True, export_yup=True,
-                                  export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_texcoords=False,
-                                  export_extras=False)
-        print(f'BUILT {self.name}: {tris} tris, {tall:.2f} m, {os.path.getsize(path) // 1024} KB')
+            o.parent = self.rig
+            o.modifiers.clear()
+            o.modifiers.new('rig', 'ARMATURE').object = self.rig
+            o.data.name = o.name
+        tall = max(v.co.z for o in self.parts for v in o.data.vertices)
+        blend.save(self.name, tall, (0, 0, tall / 2))
+        blend.export_character(self.name, self.parts)
 
 
 class _Held:

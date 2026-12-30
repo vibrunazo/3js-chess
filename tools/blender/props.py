@@ -1,5 +1,5 @@
 """blender -b --factory-startup --python tools/blender/props.py
-Builds public/models/props.glb: funny hats (prizes from the chest) and the small things battles and menus need.
+Builds art/props.blend and public/models/props.glb: funny hats (prizes from the chest) and the small things battles and menus need.
 Every prop is one node named after it, standing on its origin with its front towards -Y. A hat's origin is the
 middle of its brim; it fits a head about .42 m in radius. All shapes here are our own."""
 import os, sys
@@ -11,22 +11,15 @@ GOLD, GOLD_L, WOOD, WOOD_D, STEEL = '#F2B632', '#FFDD6B', '#A9683F', '#7A4A30', 
 
 class Props(Island):
     def begin(self, name):
-        self.close(); self.current = name; self.start = len(self.parts)
+        """The parts that follow belong to this prop. In the .blend the props stand in rows, 8 to a row."""
+        n = len(self.spots)
+        self.spot = bpy.data.objects.new(name, None); bpy.context.collection.objects.link(self.spot)
+        self.spot.empty_display_size = .2; self.spot.location = ((n % 8 - 3.5) * 2.6, n // 8 * 2.6, 0); self.spots.append(self.spot)
 
-    def close(self):
-        if not getattr(self, 'current', None): return
-        groups = {k: [o for o in self.parts[self.start:] if o.data.materials[0].name == k] for k in ('paint', 'glow')}
-        for kind, mine in groups.items():
-            if not mine: continue
-            bpy.ops.object.select_all(action='DESELECT')
-            for o in mine: o.select_set(True)
-            bpy.context.view_layer.objects.active = mine[0]
-            if len(mine) > 1: bpy.ops.object.join()
-            mine[0].name = mine[0].data.name = self.current + ('' if kind == 'paint' else '_glow')
-            self.done.append(mine[0])
-        self.parts = self.parts[:self.start]; self.current = None
+    def add(self, *args, **k):
+        super().add(*args, **k); self.parts[-1].parent = self.spot
 
-    done = []
+    spots = []
 
     def lathe(self, c, prof, colour, seg=18, rot=(0, 0, 0), sq=(1, 1), **k):
         """A profile of (height, radius) turned round the z axis."""
@@ -215,7 +208,5 @@ def things(P):
 
 
 if __name__ == '__main__':
-    P = Props('props'); hats(P); things(P); P.close()
-    bpy.ops.object.select_all(action='SELECT'); path = os.path.join(OUT, 'props.glb')
-    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_animations=False, export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_texcoords=False)
-    print('BUILT', len(P.done), 'props', os.path.getsize(path) // 1024, 'KB')
+    P = Props('props'); hats(P); things(P)
+    blend.save('props', 16, (0, len(P.spots) // 8 * 1.3, 0)); blend.export_props('props')

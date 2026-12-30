@@ -64,7 +64,8 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 | `src/game/anime.js`, `toon.js` | the drawn look: ink outlines, flat shading, auras, beams, speed lines, sound words |
 | `src/ui/` | buttons, sheets and rewards |
 | `src/progress.js` | stars, coins, gear and the hidden rating |
-| `tools/blender/` | scripts that build every character, island and prop in Blender |
+| `art/` | the Blender files of every character, island and prop; [its readme](art/README.md) says what they hold |
+| `tools/blender/` | the scripts that build them, and the game's models, from KayKit's parts |
 | `tools/audio/` | scripts that make the sound effects and cut the music |
 | `tools/dev/` | an automatic player and picture tools for testing |
 
