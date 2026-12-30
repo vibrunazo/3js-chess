@@ -2,9 +2,10 @@
 // strong the next opponent plays. A grown-up can read it in the browser's console: chessProgress().elo
 import { VILLAGES } from './game/villages.js';
 import { GEAR } from './game/gear.js';
+import { MISSIONS } from './game/missions.js';
 
 const KEY = '3js-chess';
-const fresh = () => ({ version: 2, elo: 200, games: 0, wins: 0, losses: 0, stars: {}, army: 'humans', coins: 0, chests: 0, gear: [], off: [], sound: true, music: true, symbols: false, match: null, seen: {} });
+const fresh = () => ({ version: 2, elo: 200, games: 0, wins: 0, losses: 0, stars: {}, army: 'humans', coins: 0, chests: 0, gear: [], off: [], sound: true, music: true, symbols: false, match: null, seen: {}, skills: {} });
 
 // what the chests of the first version held: who had won such a hat finds a piece of gear in its place
 const HATS = ['party', 'propeller', 'banana', 'chef', 'duck', 'pirate', 'top', 'poop', 'flower', 'pot', 'unicorn', 'cactus', 'pizza', 'boot', 'cheese', 'ufo'];
@@ -58,3 +59,17 @@ export function openChest() {
 export const canOpenChest = () => store.coins >= chestPrice() && store.gear.length < GEAR.length;
 /** The gear the pawns wear: all that was won, except what was taken off. */
 export const wornGear = () => store.gear.filter((h) => !store.off.includes(h)).reverse();
+
+// ---- side missions: up to three stars each, no rating, and nothing else depends on them ----
+
+export const skillOf = (id) => store.skills[id] ?? 0;
+/** Which round of a mission comes next. A finished one starts over, for practice. */
+export const nextRound = (id) => skillOf(id) % 3 + 1;
+/** The belt the player has earned: one step for every finished mission. */
+export const beltOf = () => MISSIONS.filter((m) => skillOf(m.id) >= 3).length;
+
+/** Books a round that was won. Returns the stars before and after, the coins it gives (few for a repeat), and whether there is a new belt. */
+export function learn(id, round) {
+  const before = skillOf(id), belt = beltOf(); store.skills[id] = Math.max(before, round); const after = skillOf(id), earned = after > before ? 6 + 4 * round : 3; store.coins += earned; save();
+  return { before, after, earned, belt: beltOf() > belt };
+}

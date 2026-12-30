@@ -21,6 +21,10 @@ browser, on computers, tablets and phones.
 - **Beat a village and you can play as its army.** You start as the humans.
 - **Captures are fights.** Each piece has its own attacks, and the big ones begin with a close-up of whoever strikes. Now and then
   one ends in a joke.
+- **Side missions.** On the training arena beside the first village, eight short lessons teach how to end a game and how to win
+  a queen: mate with two rooks, a queen, one rook or two bishops, a mate in one or two moves, a pawn that becomes a queen, a
+  knight's fork, a skewer and a pin. Each has three rounds. In the endings the squares where the king can still run glow red.
+  A round that goes wrong can be taken back, and every finished mission gives the next belt. They are optional.
 - **Coins and gear.** Captures and finished games give coins, also when you lose. Coins open treasure chests, and chests hold
   gear for your pawns: demon masks, halos, a comet's tail.
 - **No reading.** Everything is pictures and sounds; the big letters in a fight are only there to look good. Tap a piece to see
@@ -63,6 +67,8 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 | `src/game/` | the map (`atlas.js` lays it out), the match, the battles; `villages.js` holds every village as data |
 | `src/game/heroes/` | turns the characters into anime fighters when they load: new builds, faces, hair, capes and weapons |
 | `src/game/anime.js`, `toon.js` | the drawn look: ink outlines, flat shading, auras, beams, speed lines, sound words |
+| `src/engine/endings.js`, `tactics.js` | solve the side missions completely, so that a hint is always right and the lone king runs as well as it should |
+| `src/game/missions.js`, `drill.js`, `arena.js` | the side missions: their positions, their rules, and the place where they are fought |
 | `src/ui/` | buttons, sheets and rewards |
 | `src/progress.js` | stars, coins, gear and the hidden rating |
 | `art/` | the Blender files of every character, island and prop; [its readme](art/README.md) says what they hold |
@@ -87,6 +93,12 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 `npm test` checks that nothing is missing. The map finds room for the new island by itself (`src/game/atlas.js`); once there are
 too many for the screen, it scrolls. `src/game/annex.js` is for things that aren't villages: what it describes gets a small
 islet of its own beside the first one.
+
+### Add a side mission
+
+Add an entry to `src/game/missions.js`: who fights, the goal, and the starting positions of its three rounds. `npm test`
+checks that every one of them can be won, and in as many moves as it gives. There is one belt for every mission, so add a
+colour to `BELTS` too.
 
 ## Licence
 

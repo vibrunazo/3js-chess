@@ -17,4 +17,8 @@ export const ICONS = {
   lock: svg('<path d="M15 22v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#dfe6ee" stroke-width="5"/><rect x="9" y="21" width="30" height="22" rx="5" fill="#ffc93b"/><circle cx="24" cy="30" r="4" fill="#7a4a1a"/><path d="M24 31v6" stroke="#7a4a1a" stroke-width="4" stroke-linecap="round"/>'),
   coin: svg('<circle cx="24" cy="24" r="20" fill="#e8a723"/><circle cx="24" cy="24" r="16" fill="#ffd75a"/><path d="M24 13l3.300 7 7.700.9-5.700 5.200 1.600 7.600L24 29.900l-6.900 3.800 1.600-7.600-5.700-5.200 7.700-.9z" fill="#e8a723"/>'),
   star: svg('<path d="M24 3l5.500 13.500L45 18 33.500 28 37 44l-13-8.500L11 44l3.500-16L3 18l15.500-1.500z" fill="currentColor" stroke="#130f1c" stroke-width="3" stroke-linejoin="miter"/><path d="M24 9l3.500 10L24 27l-3.500-8z" fill="#ffffff70"/>'),
+  // side missions: a sight over whom it is about, a move that is left, and the belt
+  sight: svg('<g fill="none" stroke="#130f1c" stroke-width="7"><circle cx="24" cy="24" r="16"/><path d="M24 1v13M24 34v13M1 24h13M34 24h13"/></g><g fill="none" stroke="#ff3b2f" stroke-width="3.500"><circle cx="24" cy="24" r="16"/><path d="M24 2v12M24 34v12M2 24h12M34 24h12"/></g>'),
+  flame: svg('<path d="M25 3c2 9 13 13 13 26a14 14 0 0 1-28 2c0-6 3-9 5-13 1 3 2 5 4 6 1-8 1-14 6-21z" fill="#ff7a1f" stroke="#130f1c" stroke-width="3" stroke-linejoin="round"/><path d="M24 22c1 5 7 7 7 13a7 7 0 0 1-14 0c0-5 5-7 7-13z" fill="#ffe34d"/>'),
+  belt: svg('<g fill="currentColor" stroke="#130f1c" stroke-width="2.200" stroke-linejoin="round"><path d="M1 13c14 4 32 4 46 0v9c-14 4-32 4-46 0z"/><path d="M20 22L9 44l8 2 9-20zM28 22l9 22-8 2-7-20z"/><path d="M18 12h12v14H18z"/></g><path d="M3 15.500c13 3.500 29 3.500 42 0" fill="none" stroke="#ffffff66" stroke-width="1.500"/>'),
 };

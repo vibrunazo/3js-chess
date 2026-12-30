@@ -45,12 +45,17 @@ export class Board {
       last: [flat(new THREE.PlaneGeometry(0.98, 0.98)), paint('#ffe27a', 0.34)],
       danger: [flat(new THREE.PlaneGeometry(0.98, 0.98)), paint('#ff2d2d', 0.6)],
       hint: [join(ring(0.68, 0.12), ring(0.42, 0.06)), paint('#ffd84a', 0.95)],
+      // side missions: where a king can run at once and later, whom it is about, and where a pawn becomes a queen
+      flee: [flat(new THREE.PlaneGeometry(0.94, 0.94)), paint('#ff2d2d', 0.5)],
+      later: [flat(new THREE.PlaneGeometry(0.94, 0.94)), paint('#ff5a2d', 0.2)],
+      aim: [join(ring(0.7, 0.07), ...[0, 1, 2, 3].map((i) => flat(new THREE.CircleGeometry(0.11, 3)).translate(0, 0, 0.44).rotateY(i * Math.PI / 2))), paint('#ff2d2d', 0.95)],
+      gate: [join(ring(0.7, 0.1), ring(0.5, 0.05), ring(0.34, 0.05)), paint('#ffd84a', 0.95)],
     };
   }
 
   mark(kind, square) {
     const [geometry, material] = this.shapes[kind], m = new THREE.Mesh(geometry, material);
-    m.position.copy(spot(square)); m.position.y += kind === 'last' ? 0.004 : kind === 'move' || kind === 'take' ? 0.02 : 0.01;
+    m.position.copy(spot(square)); m.position.y += kind === 'last' ? 0.004 : kind === 'flee' || kind === 'later' ? 0.007 : kind === 'move' || kind === 'take' ? 0.02 : 0.01;
     m.userData = { kind, square, born: clock.now }; m.renderOrder = 1; this.marks.add(m); return m;
   }
 
@@ -59,7 +64,7 @@ export class Board {
   update(dt) {
     for (const m of this.marks.children) {
       const { kind, born } = m.userData, t = clock.now - born;
-      if (kind === 'last' || kind === 'chosen' || m.userData.still) continue;
+      if (kind === 'last' || kind === 'chosen' || m.userData.still) continue; if (kind === 'flee' || kind === 'later') { m.scale.setScalar(Math.min(1, 0.4 + t * 5)); continue; }
       m.scale.setScalar(kind === 'danger' ? 1 : (1 + 0.5 * Math.max(0, 1 - t * 6)) * (1 + 0.05 * Math.sin(t * 6))); if (kind === 'move') m.rotation.y = t * 1.2;
     }
     this.gems.forEach((g, i) => { g.rotation.y += dt * 0.9; g.position.y = 0.74 + 0.05 * Math.sin(clock.now * 1.6 + i); });

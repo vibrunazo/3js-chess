@@ -24,3 +24,7 @@ function ask(message) {
 
 export const askMove = (fen, elo) => ask({ kind: 'move', fen, elo });
 export const askHint = (fen) => ask({ kind: 'hint', fen });
+/** For the side missions (see worker.js): a move that works, the other side's reply, and whether the goal is out of reach. */
+export const askCoach = (fen, goal, left) => ask({ kind: 'coach', fen, goal, left });
+export const askReply = (fen, wit = 1) => ask({ kind: 'reply', fen, wit });
+export const isLost = async (fen) => !!(await ask({ kind: 'look', fen }))?.lost;

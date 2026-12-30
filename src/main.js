@@ -5,11 +5,12 @@ import { loadBasics } from './game/assets.js';
 import { Actor } from './game/actor.js';
 import { clock, dropAll, tick } from './game/clock.js';
 import { WorldMap } from './game/map.js';
+import { Drill } from './game/drill.js';
 import { Match } from './game/match.js';
 import { nextStar, opponentElo, store } from './progress.js';
 import { Ui } from './ui/ui.js';
 
-// for development: ?debug&village=orcs&star=2&speed=6&attack=beam&way=burst&grand=1&joke=stare
+// for development: ?debug&village=orcs&star=2&speed=6&attack=beam&way=burst&grand=1&joke=stare or ?debug&mission=rook&round=2
 const debug = new URLSearchParams(location.search);
 
 class App {
@@ -25,7 +26,7 @@ class App {
     await loadBasics(); let last = performance.now();
     const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000, dt = tick(real); last = now; if (!this.screen) return; this.screen.update(dt); this.#pace(now); this.renderer.render(this.screen.scene, this.screen.camera); this.screen.overlay?.render(this.renderer, dt, real); };
     requestAnimationFrame(frame); this.resize();
-    if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
+    if (debug.has('debug') && debug.get('mission')) await this.train(debug.get('mission'), +(debug.get('round') ?? 1)); else if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
   }
 
   /** Slow devices get fewer pixels rather than a slide show. */
@@ -55,6 +56,12 @@ class App {
     this.screen?.dive?.(); const old = store.match, go = !star && old?.id === id && old.army === store.army ? old : { id, star: star || nextStar(id), elo: opponentElo(id, star || undefined) };
     return this.#show(() => new Match(this, go), (m) => m.begin()).catch(this.#fail);
   }
+
+  /** Starts a round of a side mission: the next one, or the one that is asked for. fen: the same start again. */
+  train(id, round = undefined, fen = null) { return this.#show(() => new Match(this, { drill: new Drill(id, round, fen) }), (m) => m.begin()).catch(this.#fail); }
+
+  /** Back to the map, with the missions laid out over it. */
+  toMissions() { return this.#show(() => new WorldMap(this), (m) => { m.begin(); this.ui.missions(); }).catch(this.#fail); }
 
   #fail = (error) => { console.error(error); this.failed = String(error?.stack ?? error); this.changing = false; };
 
