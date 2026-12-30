@@ -1,7 +1,7 @@
 // Game time. Everything that moves runs on it, so a tap can speed a battle up, a test can run the whole game fast,
 // and leaving a match can drop all that is still going on with one call.
-export const clock = { now: 0, base: 1, hurry: 1 };
-const jobs = new Set();
+export const clock = { now: 0, base: 1, hurry: 1, slow: 1 };
+const jobs = new Set(); let still = 0;
 
 export const ease = {
   linear: (t) => t,
@@ -19,7 +19,8 @@ export const ease = {
 
 /** Advances game time by real seconds and returns the game seconds that went by. */
 export function tick(real) {
-  const dt = Math.min(real, 0.1) * clock.base * clock.hurry;
+  let dt = Math.min(real, 0.1) * clock.base * clock.hurry * clock.slow;
+  if (still > 0) { still -= real * clock.base * clock.hurry; dt *= 0.03; }
   clock.now += dt;
   for (const job of [...jobs]) if (jobs.has(job)) job(dt);
   return dt;
@@ -43,8 +44,11 @@ export const wait = (seconds) => tween(seconds, null);
 /** Calls fn(dt) every frame until the returned function is called. */
 export function every(fn) { jobs.add(fn); return () => jobs.delete(fn); }
 
+/** Everything stands still for a moment: the weight of a blow. */
+export function hold(seconds) { still = Math.max(still, seconds); }
+
 /** Drops everything that is still running. */
-export function dropAll() { jobs.clear(); clock.hurry = 1; }
+export function dropAll() { jobs.clear(); clock.hurry = clock.slow = 1; still = 0; }
 
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const pick = (list) => list[Math.floor(Math.random() * list.length)];

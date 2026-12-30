@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { Chess } from 'chess.js';
 import { askHint, askMove } from '../engine/client.js';
 import { sound, tune } from '../audio.js';
-import { rate, save, starsOf, store, wornHats } from '../progress.js';
-import { island, loadArmy, PIECES, prop } from './assets.js';
+import { rate, save, starsOf, store, wornGear } from '../progress.js';
+import { island, loadArmy, PIECES } from './assets.js';
+import { Show } from './anime.js';
 import { Actor } from './actor.js';
 import { battle } from './battle.js';
 import { Board, spot, TOP } from './board.js';
@@ -12,6 +13,7 @@ import { MatchCamera } from './camera.js';
 import { clock, dropAll, ease, every, pick, tween, wait } from './clock.js';
 import { Fx } from './fx.js';
 import { clouds, gradient, lights } from './sky.js';
+import { POWER } from './toon.js';
 import { village } from './villages.js';
 
 export const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -23,34 +25,35 @@ export class Match {
     this.armies = { w: store.army, b: id }; this.chess = new Chess(); if (pgn) try { this.chess.loadPgn(pgn); } catch { /* start afresh */ }
     this.scene = new THREE.Scene(); this.scene.background = gradient(this.home.sky); this.view = new MatchCamera(); this.camera = this.view.cam;
     this.fx = new Fx(this.scene); this.busy = true; this.chosen = null; this.hopeless = 0; this.quiet = 0; this.earned = 0; this.over = false; this.held = this.drag = null;
-    this.stage = { scene: this.scene, fx: this.fx, camera: this.view, sound, step: (at) => { sound(`step_${this.home.step}`); this.fx.dust(at); } };
+    this.show = new Show(this.scene, this.fx, this.view, sound); this.overlay = this.show.overlay; this.grand = 0;
+    this.stage = { scene: this.scene, fx: this.fx, show: this.show, camera: this.view, sound, ui: app.ui, hideWorld: (on) => this.#hideWorld(on), step: (at) => { sound(`step_${this.home.step}`); this.fx.dust(at); } };
   }
 
   async open() {
     const [land] = await Promise.all([island(this.id), loadArmy(this.armies.w), loadArmy(this.armies.b)]);
     lights(this.scene, this.home.light); this.scene.add(land); land.position.y = -0.02; this.land = land;
     this.board = this.stage.board = new Board(this.scene, this.home); this.drift = clouds(this.scene, 9, { x: 34, y: [-9, -3], z: [-26, 12], size: [2, 4] });
-    await this.board.setup(this.chess, this.armies, wornHats());
-    for (const a of this.board.all) a.onBurp = (who) => { sound('fire', { volume: 0.4 }); this.fx.puff(who.point(0.8), { n: 6, colours: ['#ff7a1f', '#ffd94d'], size: 0.09 }); };
+    await this.board.setup(this.chess, this.armies, wornGear());
+    for (const a of this.board.all) a.onBurp = (who) => { sound('fire', { volume: 0.35 }); this.fx.puff(who.point(0.8), { n: 6, colours: ['#ff7a1f', '#ffd94d'], size: 0.09 }); };
   }
 
   /** Runs once the match is on screen. */
   async begin() {
     tune(this.id); this.app.ui.match(this); this.#showBalance();
-    const { pos, look } = this.view.home; this.view.away = true; this.view.pos.set(7, 3.5, 11); this.view.look.set(0, 0.6, 0);
-    this.view.go(pos.clone(), look.clone(), 2.0).then(() => { this.view.away = false; });
-    await this.board.arrive((a) => { sound('land', { volume: 0.6 }); this.fx.dust(a.at); }); clock.hurry = 1;
+    const { pos, look } = this.view.home; this.view.away = true; this.view.pos.set(6.5, 1.5, 9); this.view.look.set(0, 1.0, 0);
+    wait(0.5).then(() => this.view.go(pos.clone(), look.clone(), 1.7)).then(() => { this.view.away = false; });
+    await this.board.arrive(this.fx, (a) => { sound('land', { volume: 0.6 }); this.fx.gale(a.at, { n: 3, size: 0.07, speed: 1.6 }); }); clock.hurry = 1;
     this.#showLast(); this.#next();
   }
 
   resize(w, h) { this.view.resize(w, h, w > h ? 0.84 : 0.8); }
 
   update(dt) {
-    this.board?.update(dt); this.fx.update(dt); this.view.update(dt); this.drift?.(dt);
-    if (!this.busy && (this.quiet += dt) > (store.games < 3 ? 9 : 22)) { this.quiet = 0; this.#nudge(); }
+    this.board?.update(dt); this.fx.update(dt); if (this.mine && this.chosen && Math.random() < dt * 9) this.fx.rise(this.chosen.at, { n: 1, colours: POWER.w, spread: 0.4, up: 2.6 }); this.view.update(dt); this.drift?.(dt);
+    if (!this.busy && (this.quiet += dt) > 14) { this.quiet = 0; this.#nudge(); }
   }
 
-  close() { this.closed = true; dropAll(); this.scene.background?.dispose?.(); this.board?.dispose(); }
+  close() { this.closed = true; dropAll(); this.show.close(); this.scene.background?.dispose?.(); this.board?.dispose(); }
 
   // ---- turns ----
 
@@ -61,7 +64,7 @@ export class Match {
     this.#keep();
     this.app.ui.turn(this.chess.turn()); this.quiet = 0;
     if (this.chess.isCheck()) { this.board.mark('danger', this.board.king(this.chess.turn()).square); sound('check'); }
-    if (this.chess.turn() === 'w') { this.busy = false; this.app.ui.tools(true, this.chess.history().length > 1); if (store.games === 0 && this.chess.history().length === 0) this.#nudge(); } else this.#enemy();
+    if (this.chess.turn() === 'w') { this.busy = false; this.app.ui.tools(true, this.chess.history().length > 1); } else this.#enemy();
   }
 
   /** Remembers the game, so that it goes on after the page was closed. */
@@ -86,37 +89,49 @@ export class Match {
     this.board.mark('last', from); this.board.mark('last', to); a.setMood(null);
     if (m.captured) {
       const place = m.flags.includes('e') ? to[0] + from[1] : to, victim = this.board.actors.get(place); this.board.actors.delete(place); this.board.reseat(from, to);
-      await this.#fight(a, victim, goal); this.board.bench(victim); sound('pop');
+      this.board.beaten.add(victim); await this.#fight(a, victim, goal, m); this.board.beaten.delete(victim); this.board.bench(victim);
       if (m.color === 'w') { this.earned += VALUE[m.captured]; this.app.ui.coins(VALUE[m.captured], this.#onScreen(victim.at)); }
       this.board.side(m.color).filter((x) => x !== a && Math.random() < 0.3).forEach((x) => { x.play(pick(x.village.cheer)); wait(1.3).then(() => { if (!x.busy && !this.closed) x.idle(); }); });
     } else {
       this.board.reseat(from, to); a.busy = true;
-      if (a.piece === 'knight') { sound('hoof'); await a.leap(goal, { height: 1.15, seconds: 0.62, land: (at) => { sound('hoof'); sound('land'); this.fx.puff(at, { n: 8, size: 0.09 }); } }); } else { await a.walk(goal, { step: S.step }); sound('drop'); }
+      await this.#go(a, goal);
       a.at.copy(goal); a.busy = false; a.idle(); a.turn(a.home);
       if (/[kq]/.test(m.flags)) { // the rook runs around its king
-        const row = from[1], short = m.flags.includes('k'), rook = this.board.reseat((short ? 'h' : 'a') + row, (short ? 'f' : 'd') + row); await rook.walk(spot(rook.square), { step: S.step, speed: 4 }); rook.at.copy(spot(rook.square)); sound('drop'); rook.idle(); rook.turn(rook.home);
+        const row = from[1], short = m.flags.includes('k'), rook = this.board.reseat((short ? 'h' : 'a') + row, (short ? 'f' : 'd') + row); await this.#go(rook, spot(rook.square)); rook.at.copy(spot(rook.square)); rook.idle(); rook.turn(rook.home);
       }
     }
     if (m.promotion) await this.#promote(a, to);
     this.#showBalance(); this.#next();
   }
 
-  async #fight(a, victim, goal) {
-    const dir = victim.at.clone().sub(a.at).setY(0).normalize(); this.app.ui.duel(true);
-    await this.view.duel(victim.at, dir, 0.5);
-    const lines = [0, 0.9].map((back) => new THREE.Line3(this.view.pos, victim.point(0.4).addScaledVector(dir, -back))), p = new THREE.Vector3();
-    const hidden = this.board.all.filter((x) => x !== a && x !== victim && lines.some((l) => l.closestPointToPoint(x.point(0.6), true, p).distanceTo(x.point(0.6)) < 0.68));
-    tween(0.2, (t) => hidden.forEach((x) => x.body.scale.setScalar(1 - 0.72 * t))); // whoever stands in the way ducks
-    await battle(this.stage, a, victim, goal, this.app.joke);
-    tween(0.25, (t) => hidden.forEach((x) => x.body.scale.setScalar(0.28 + 0.72 * t)), ease.back).then(() => hidden.forEach((x) => x.body.scale.set(1, 1, 1)));
-    clock.hurry = 1; this.app.ui.duel(false); await this.view.back(0.5);
+  /** A move without a fight: knights leap, everybody else is there before you can see it. */
+  async #go(a, goal) {
+    const far = a.at.distanceTo(goal), colours = POWER[a.side], ring = () => this.show.wave(goal.clone().setY(TOP + 0.03), { colour: colours[1], size: 0.9, seconds: 0.35 });
+    if (a.piece === 'knight') { sound('hoof'); this.fx.gale(a.at, { n: 6, size: 0.08, speed: 2 }); const trail = every(() => { if (Math.random() < 0.5) this.fx.sparkle(a.point(0.2), { n: 1, colours, speed: 0.4, up: 0, gravity: 1, size: 0.06, life: 0.4 }); }); await a.leap(goal, { height: 1.3, seconds: 0.5, land: (at) => { sound('land'); sound('hoof'); this.fx.gale(at, { n: 12, size: 0.1, speed: 3 }); ring(); } }); trail(); return; }
+    await a.face(goal, 0.08); a.play(a.large ? 'charge' : 'lunge', { fade: 0.06 }); await wait(0.1); sound('dash'); this.fx.gale(a.at, { n: 6, size: 0.08, speed: 1.8 }); await a.dash(goal, { seconds: 0.13 + 0.035 * far, clip: 'lunge', trail: () => this.show.ghost(a) }); sound('drop'); this.fx.gale(goal, { n: 6, size: 0.08, speed: 1.8 }); ring();
   }
 
+  /** The big entrance is for the big moments: a rook or queen is taken, a king strikes, the first blow of a game - and now and then. */
+  #isGrand(m) { const last = this.chess.history().length - this.grand, big = VALUE[m.captured] >= 5 || m.piece === 'k'; const yes = !this.grand || (big && last > 1) || (last > 8 && Math.random() < 0.4); if (yes) this.grand = this.chess.history().length; return yes; }
+
+  async #fight(a, victim, goal, m) {
+    const dir = victim.at.clone().sub(a.at).setY(0).normalize(), others = this.board.all.filter((x) => x !== a && x !== victim); this.app.ui.duel(true);
+    // whoever stands near the fight, or between it and the camera, makes room
+    const side = new THREE.Vector3(-dir.z, 0, dir.x); if (side.z < -0.3 || (Math.abs(side.z) <= 0.3 && side.x * victim.at.x > 0)) side.negate();
+    const aside = others.filter((x) => { const d = x.at.clone().sub(victim.at).setY(0); return d.length() < 2.6 || d.dot(side) > -0.4 || (Math.abs(d.dot(side)) < 1.6 && d.dot(dir) > 0); }); tween(0.16, (t) => aside.forEach((x) => x.group.scale.setScalar(Math.max(0.001, 1 - t)))).then(() => aside.forEach((x) => { x.group.visible = false; }));
+    this.others = others; await battle(this.stage, a, victim, goal, { grand: this.app.fight?.grand ?? this.#isGrand(m), ...this.app.fight });
+    for (const x of aside) { x.group.visible = true; tween(0.22, (t) => x.group.scale.setScalar(Math.max(0.001, t)), ease.back).then(() => x.group.scale.setScalar(1)); }
+    clock.hurry = 1; this.app.ui.duel(false); await this.view.back(0.4);
+  }
+
+  /** For the biggest scenes only the board stays. */
+  #hideWorld(on) { this.land.visible = !on; this.drift.group.visible = !on; for (const x of [...this.others, ...this.board.benched.w, ...this.board.benched.b]) x.group.visible = !on; }
+
   async #promote(pawn, square) {
-    sound('magic'); pawn.busy = true; pawn.play('ready'); this.view.away = true; this.view.duel(pawn.at, new THREE.Vector3(1, 0, 0), 0.5);
-    const queen = await Actor.make(this.armies[pawn.side], 'queen', pawn.side); queen.wear(pawn.hat ? pawn.hat.children[0].name.replace('hat_', '') : null);
-    await tween(1.1, (t) => { pawn.group.rotation.y += 0.1 + 0.5 * t; pawn.at.y = TOP + 0.5 * t; this.fx.sparkle(pawn.point(Math.random()), { n: 2 }); }, ease.in);
-    this.fx.puff(pawn.point(0.5), { n: 26, size: 0.22 }); this.fx.sparkle(pawn.point(0.6), { n: 40, size: 0.08, speed: 4 }); pawn.dispose(); this.board.put(queen, square); sound('tada'); queen.squash(0.4, 1.35); queen.act('dance'); await wait(1.3); await this.view.back();
+    const colours = POWER[pawn.side], at = pawn.at.clone(), side = pawn.side === 'w' ? -1 : 1; sound('charge'); pawn.busy = true; pawn.play('charge'); this.app.ui.duel(true); this.view.shot({ pos: at.clone().add(new THREE.Vector3(1.2, 0.5, side * 2.3)), look: at.clone().setY(TOP + 0.8), lens: 38, roll: 0.08, seconds: 0.35 }); pawn.turn(side < 0 ? Math.PI - 0.4 : 0.4, 0.2);
+    const queen = await Actor.make(this.armies[pawn.side], 'queen', pawn.side); queen.wear(pawn.wears); const aura = this.show.aura(pawn, colours, { wide: 2, high: 3 }); aura.grow(1, 0.9); this.show.word('menace', at.clone().add(new THREE.Vector3(side * 1.0, 1.15, 0.4 * -side)), { colour: colours[1], size: 0.55, seconds: 1 });
+    await tween(1.0, (t) => { pawn.at.y = TOP + 0.35 * t; pawn.power(t, colours[1]); if (Math.random() < 0.5) this.fx.rise(at, { n: 3, colours }); this.view.shake(0.03 * t); }, ease.in);
+    this.show.overlay.flash(1); sound('power'); aura.drop(); pawn.dispose(); this.board.put(queen, square); queen.busy = true; queen.group.rotation.y = side < 0 ? Math.PI - 0.4 : 0.4; queen.play('roar'); this.show.wave(at.clone().setY(TOP + 0.04), { colour: colours[1], size: 4 }); this.fx.burst(queen.point(0.5), { n: 34, colours }); const glow = this.show.aura(queen, colours); glow.grow(1, 0.1); await wait(0.7); queen.play('proud'); glow.end(0.5); await wait(0.5); this.app.ui.duel(false); await this.view.back(0.4); queen.busy = false; queen.idle(); queen.turn(queen.home);
   }
 
   // ---- the end ----
@@ -143,58 +158,57 @@ export class Match {
   async #end(score, how) {
     this.busy = true; this.over = true; this.app.ui.tools(false); store.match = null; const before = starsOf(this.id), wasOpen = store.stars[this.id] > 0;
     rate(this.elo, score); if (score === 1) store.stars[this.id] = Math.max(before, this.star); this.earned += score === 1 ? 15 + 5 * this.star : score === 0.5 ? 10 : 6; save();
-    const loser = score === 1 ? 'b' : score === 0 ? 'w' : null, king = this.board.king(loser ?? 'b');
-    if (loser) {
-      const dir = new THREE.Vector3(1, 0, 0); this.view.duel(king.at, dir, 0.8); king.busy = true;
-      if (how === 'mate') { sound('gong'); king.play('dizzy'); await wait(1.4); }
-      const flag = prop('flag', 0.9); flag.position.copy(king.at).add(new THREE.Vector3(0.36, 0, 0.1)); this.scene.add(flag); sound('boing'); tween(0.4, (t) => flag.scale.setScalar(0.9 * Math.max(0.01, t)), ease.back); every(() => { flag.rotation.z = 0.12 * Math.sin(clock.now * 6); });
-      if (king.clips.has('Sit_Floor_Down')) king.play('Sit_Floor_Down', { once: true }).then(() => king.play('Sit_Floor_Idle')); else king.play('sad');
-      await wait(1.5); this.view.back(0.8); tune(score === 1 ? 'victory' : 'defeat'); sound(score === 1 ? 'yay' : 'trombone');
-      for (const a of this.board.side(loser)) if (a !== king) { a.busy = true; if (score === 1) wait(Math.random() * 0.8).then(() => this.#flee(a)); else a.setMood('sad'); }
-    } else { tune('victory'); sound('boing'); }
-    for (const a of this.board.all) if (a.side !== loser) { a.busy = true; a.mood = pick(a.village.cheer); a.idle(); if (a.side === 'w') a.turn(Math.random() * 0.8 - 0.4); }
-    if (score === 1) { for (let i = 0; i < 4; i++) wait(i * 0.7).then(() => this.fx.confetti(new THREE.Vector3((i % 2 ? 3 : -3), 1.5, 2), 90)); }
-    await wait(score === 1 ? 2.2 : 1.6);
-    this.app.ui.result({ score, id: this.id, star: this.star, before, after: starsOf(this.id), earned: this.earned, unlocked: score === 1 && !wasOpen });
+    if (score === 0.5) { tune('victory'); sound('gong'); for (const x of this.board.all) { x.busy = true; x.play('proud'); } await wait(1.4); } else await this.#finale(score === 1 ? 'w' : 'b');
+    if (this.closed) return; this.app.ui.result({ score, id: this.id, star: this.star, before, after: starsOf(this.id), earned: this.earned, unlocked: score === 1 && !wasOpen, how });
   }
 
-  async #flee(a) {
-    a.play('panic'); const from = a.at.clone(), side = from.x >= 0 ? 1 : -1, to = new THREE.Vector3(side * 8, TOP, from.z - 1); await a.face(to, 0.1);
-    await tween(0.4 + (8 - Math.abs(from.x)) / 4.2, (t) => { a.at.lerpVectors(from, to, t); a.at.y = TOP + 0.12 * Math.abs(Math.sin(t * 20)); if (t > 0.93) a.group.scale.setScalar(Math.max(0.01, (1 - t) / 0.07)); }, ease.linear); a.group.visible = false; this.fx.puff(a.at);
+  /** The winning king lets all its power go, and the wave sweeps the other army off the board. */
+  async #finale(winner) {
+    const king = this.board.king(winner), beaten = this.board.king(winner === 'w' ? 'b' : 'w'), colours = POWER[winner], side = winner === 'w' ? -1 : 1, up = (y) => king.at.clone().setY(TOP + y), won = winner === 'w'; this.app.ui.duel(true); for (const x of this.board.all) x.busy = true;
+    const eye = beaten.at.clone().add(new THREE.Vector3(beaten.at.x > 0 ? -1.4 : 1.4, 0.9, 2.3)), line = eye.clone().sub(beaten.at).setY(0), long = line.length(); line.normalize(); // nobody stands between the camera and the beaten king
+    const aside = this.board.all.filter((x) => { const d = x.at.clone().sub(beaten.at).setY(0), k = d.dot(line); return x !== beaten && k > 0.2 && k < long + 1 && Math.sqrt(Math.max(0, d.lengthSq() - k * k)) < 1.1; }); for (const x of aside) x.group.visible = false;
+    sound('gong'); beaten.play('kneel', { fade: 0.3 }); this.view.shot({ pos: eye, look: beaten.at.clone().setY(TOP + 0.5), lens: 36, seconds: 0.6 }); await wait(1.2); for (const x of aside) x.group.visible = true;
+    king.turn(side < 0 ? Math.PI : 0, 0.1); king.play('charge'); this.view.shot({ pos: up(0.5).add(new THREE.Vector3(1.3, 0, side * 2.6)), look: up(0.85), lens: 40, roll: 0.1, seconds: 0.25 }); const aura = this.show.aura(king, colours, { wide: 2.6, high: 3.6 }); aura.grow(0.8, 0.8); sound('charge'); this.show.word('menace', up(1.9), { colour: colours[1], seconds: 1 }); const rising = every((dt) => { if (Math.random() < dt * 50) this.fx.rise(king.at, { n: 3, colours, spread: 1 }); this.view.shake(0.03); }); await tween(0.95, (t) => king.power(t, colours[1]));
+    king.play('roar', { fade: 0.04 }); sound('power'); sound('explosion'); this.show.overlay.impact(1); this.show.overlay.flash(0.8); aura.grow(1.1, 0.1); const { pos, look } = this.view.home; this.view.shot({ pos: pos.clone().multiplyScalar(0.92), look: look.clone(), seconds: 0.35 }); await wait(0.12); this.show.blast(king.point(0.5), colours, { size: 1.6, seconds: 0.6 });
+    for (const size of [9, 7]) this.show.wave(up(0.06), { colour: colours[size === 9 ? 0 : 1], size, seconds: 0.95, thin: 0.12 }); const flying = this.board.side(winner === 'w' ? 'b' : 'w').map((x) => wait(x.at.distanceTo(king.at) / 11).then(() => this.#blowAway(x, king.at))); this.view.shake(0.3); await Promise.all(flying); rising(); aura.end(0.6); king.power(0); tune(won ? 'victory' : 'defeat');
+    for (const x of this.board.side(winner)) { x.mood = pick(x.village.cheer); x.idle(); if (won) x.turn(Math.random() * 0.6 - 0.3, 0.3); } if (won) { sound('win'); for (let i = 0; i < 5; i++) wait(i * 0.35).then(() => { const at = new THREE.Vector3((i % 2 ? 1 : -1) * (2 + Math.random()), 3 + Math.random(), -2 + Math.random() * 2); sound('boom', { volume: 0.6 }); this.fx.burst(at, { n: 40, colours: [['#ffd84a', '#ffffff'], ['#4fc3ff', '#ffffff'], ['#ff5a3a', '#ffe9a0']][i % 3], speed: 7, life: 0.9, drag: 2.4, size: 0.1 }); this.show.wave(at, { facing: this.view.pos.clone().sub(at), size: 1.8, colour: '#ffffff' }); }); } this.app.ui.duel(false); await wait(1.5);
+  }
+
+  async #blowAway(a, from) {
+    const D = a.at.clone().sub(from).setY(0).normalize(), at = a.at.clone(), spin = 6 + Math.random() * 8; a.disc.visible = a.sign.visible = false; a.play('tumble', { fade: 0.03 }); sound('whoosh', { volume: 0.6 }); this.fx.burst(a.point(0.5), { n: 6 });
+    await tween(0.95, (t) => { a.at.copy(at).addScaledVector(D, 12 * t); a.at.y = at.y + 5.5 * t - 2 * t * t; a.body.rotation.x = -spin * t; a.group.scale.setScalar(Math.max(0.02, 1 - 0.8 * t)); }, ease.linear); a.group.visible = false; this.fx.burst(a.at, { n: 5, size: 0.14, speed: 4, colours: ['#ffffff'] });
   }
 
   // ---- help ----
 
-  /** Pieces that can be taken for nothing (or for less than they are worth) shiver; a king in check panics. */
+  /** Pieces that can be taken for nothing (or for less than they are worth) put up their guard, and so does a king in check. */
   #moods() {
     const c = this.chess, over = c.isGameOver();
     for (const [square, a] of this.board.actors) {
       let mood = null; const foe = a.side === 'w' ? 'b' : 'w', type = c.get(square)?.type;
-      if (!over && type === 'k') mood = c.isAttacked(square, foe) ? 'panic' : null;
+      if (!over && type === 'k') mood = c.isAttacked(square, foe) ? 'guard' : null;
       else if (!over && a.side === 'w') {
         const by = c.attackers(square, foe).map((s) => VALUE[c.get(s).type] || 99);
-        if (by.length && (!c.attackers(square, a.side).length || Math.min(...by) < VALUE[type])) mood = 'shiver';
+        if (by.length && (!c.attackers(square, a.side).length || Math.min(...by) < VALUE[type])) mood = 'guard';
       }
       a.setMood(mood);
     }
   }
 
-  /** After a while without a move a hand shows one. */
-  async #nudge() {
-    if (store.games >= 3) { const can = this.board.side('w').filter((a) => this.#targets(a.square).length); const a = pick(can); if (a && !a.busy) { a.squash(0.4, 1.2); a.act('Waving'); } return; }
-    const move = await askHint(this.chess.fen()); if (move && this.mine && !this.chosen) this.app.ui.hand(() => [this.#onScreen(this.board.actors.get(move.from)?.point(0.5) ?? spot(move.from)), this.#onScreen(spot(move.to))]);
-  }
+  /** After a while without a move somebody who could go shows off. Which move to play is the player's business. */
+  #nudge() { const a = pick(this.board.side('w').filter((x) => !x.mood && this.#targets(x.square).length)); if (a && !a.busy && a !== this.chosen) { a.act('salute'); this.fx.rise(a.at, { n: 8, colours: POWER.w, spread: 0.4 }); } }
 
+  /** Only when asked: light streams from a piece to a good square for it. */
   async hint() {
     if (!this.mine) return; const fen = this.chess.fen(), move = await askHint(fen); if (!move || !this.mine || fen !== this.chess.fen()) return;
-    this.#let(); sound('hint'); this.board.unmark('hint'); this.board.mark('hint', move.from); this.board.mark('hint', move.to);
-    const a = this.board.actors.get(move.from); a.squash(0.4, 1.3); this.quiet = 0; this.app.ui.hand(() => [this.#onScreen(a.point(0.5)), this.#onScreen(spot(move.to))], 2);
+    this.#let(); sound('hint'); this.board.unmark('hint'); this.board.mark('hint', move.from); this.board.mark('hint', move.to); this.quiet = 0; this.board.stream(move.from, move.to, this.board.actors.get(move.from).piece === 'knight');
+    const a = this.board.actors.get(move.from); a.act('salute'); this.fx.rise(a.at, { n: 10, colours: POWER.w, spread: 0.4 });
   }
 
   async undo() {
-    if (!this.mine || this.chess.history().length < 2) return; this.busy = true; sound('whistle_down'); this.#let();
-    this.chess.undo(); this.chess.undo(); this.hopeless = 0; for (const a of this.board.all) this.fx.puff(a.point(0.3), { n: 1, size: 0.12 });
-    await this.board.setup(this.chess, this.armies, wornHats()); sound('pop'); this.#showBalance(); this.#showLast(); this.#next();
+    if (!this.mine || this.chess.history().length < 2) return; this.busy = true; sound('rewind'); this.show.overlay.flash(0.6); this.#let();
+    this.chess.undo(); this.chess.undo(); this.hopeless = 0; for (const a of this.board.all) this.fx.burst(a.point(0.3), { n: 2, speed: 3, colours: POWER[a.side] });
+    await this.board.setup(this.chess, this.armies, wornGear()); this.#showBalance(); this.#showLast(); this.#next();
   }
 
   #showLast() { const m = this.chess.history({ verbose: true }).at(-1); if (m) { this.board.mark('last', m.from); this.board.mark('last', m.to); } }
@@ -206,13 +220,13 @@ export class Match {
   #onScreen(at) { const p = at.clone().project(this.camera); return [(p.x + 1) / 2 * this.app.width, (1 - p.y) / 2 * this.app.height]; }
 
   #choose(a) {
-    this.#let(); const moves = this.#targets(a.square); this.app.ui.hand(null); this.quiet = 0;
-    if (!moves.length) { sound('uhuh'); a.act('no'); const k = this.board.king('w'); if (this.chess.isCheck() && a !== k) k.squash(0.4, 1.35); return false; }
+    this.#let(); const moves = this.#targets(a.square); this.quiet = 0;
+    if (!moves.length) { sound('no'); a.act('no'); const k = this.board.king('w'); if (this.chess.isCheck() && a !== k) this.show.wave(k.at.clone().setY(TOP + 0.04), { colour: '#ff3b2f', size: 1.3 }); return false; }
     this.chosen = a; sound('select'); this.board.unmark('hint'); this.board.mark('chosen', a.square); for (const s of new Set(moves.map((m) => m.to))) this.board.mark(this.board.actors.has(s) || moves.some((m) => m.to === s && m.flags.includes('e')) ? 'take' : 'move', s);
-    a.squash(0.25, 1.18); a.play('ready'); a.turn(0.5, 0.2); return true;
+    a.play('charge'); a.power(0.55, POWER.w[1]); a.turn(Math.PI - 0.5, 0.15); this.fx.rise(a.at, { n: 8, colours: POWER.w, spread: 0.4 }); this.show.wave(a.at.clone().setY(TOP + 0.03), { colour: POWER.w[1], size: 0.8, seconds: 0.3 }); return true;
   }
 
-  #let() { const a = this.chosen; this.chosen = null; this.board.unmark('chosen', 'move', 'take', 'hint'); this.app.ui.hand(null); if (a && !a.busy) { a.idle(); a.turn(a.home); if (this.drag) a.at.copy(spot(a.square)); } this.drag = null; }
+  #let() { const a = this.chosen; this.chosen = null; this.board.unmark('chosen', 'move', 'take', 'hint'); if (a) a.power(0); if (a && !a.busy) { a.idle(); a.turn(a.home); if (this.drag) a.at.copy(spot(a.square)); } this.drag = null; }
 
   press(ray) {
     if (this.view.away && !this.over && clock.hurry === 1) { clock.hurry = 4; return; } if (!this.mine) return;
@@ -221,20 +235,20 @@ export class Match {
     if (can(square) && (!onOwn || centred)) return void this.#move({ from: this.chosen.square, to: square });
     if (actor?.side === 'b' && can(actor.square)) return void this.#move({ from: this.chosen.square, to: actor.square });
     const own = onOwn ? actor : this.board.actors.get(square); if (own?.side === 'w') { if (own === this.chosen) { this.#let(); return; } if (this.#choose(own)) this.held = own; return; }
-    if (own || actor) { const foe = actor ?? own; if (!foe.busy) { sound('laugh'); foe.act(pick(['no', 'laugh'])); } } this.#let();
+    if (own || actor) { const foe = actor ?? own; if (!foe.busy) { sound('no'); foe.act(pick(['no', 'proud'])); } } this.#let();
   }
 
-  /** Dragging lifts the piece, legs kicking. */
+  /** Dragging lifts the piece into the air. */
   pull(ray) {
     if (!this.held || this.held !== this.chosen || !this.mine) return; const { floor } = this.board.aim(ray); if (!floor) return;
-    if (!this.drag) { this.drag = true; this.held.play('dangle'); } this.held.at.set(THREE.MathUtils.clamp(floor.x, -4.4, 4.4), TOP + 0.5, THREE.MathUtils.clamp(floor.z + 0.1, -4.4, 4.4));
+    if (!this.drag) { this.drag = true; this.held.play('hover'); } this.held.at.set(THREE.MathUtils.clamp(floor.x, -4.4, 4.4), TOP + 0.5, THREE.MathUtils.clamp(floor.z + 0.1, -4.4, 4.4));
   }
 
   /** A drag that was interrupted: the piece goes back to its square. */
-  cancel() { const a = this.held; this.held = null; if (a && this.drag) { this.drag = null; a.at.copy(spot(a.square)); a.play('ready'); } }
+  cancel() { const a = this.held; this.held = null; if (a && this.drag) { this.drag = null; a.at.copy(spot(a.square)); a.play('charge'); } }
 
   release(ray) {
     const a = this.held; this.held = null; if (!a || !this.drag) return; this.drag = null; const { square } = this.board.aim(ray); a.at.copy(spot(a.square));
-    if (square && this.#targets(a.square).some((m) => m.to === square)) { a.at.copy(spot(a.square)); return void this.#move({ from: a.square, to: square }); } sound('pop'); a.play('ready');
+    if (square && this.#targets(a.square).some((m) => m.to === square)) { a.at.copy(spot(a.square)); return void this.#move({ from: a.square, to: square }); } sound('drop'); a.play('charge');
   }
 }

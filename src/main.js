@@ -9,7 +9,7 @@ import { Match } from './game/match.js';
 import { nextStar, opponentElo, store } from './progress.js';
 import { Ui } from './ui/ui.js';
 
-// for development: ?debug&village=orcs&star=2&speed=6&joke=anvil
+// for development: ?debug&village=orcs&star=2&speed=6&attack=beam&way=burst&grand=1&joke=stare
 const debug = new URLSearchParams(location.search);
 
 class App {
@@ -18,12 +18,12 @@ class App {
     this.renderer.shadowMap.enabled = true;
     this.ui = new Ui(this, document.getElementById('ui')); this.curtain = document.getElementById('curtain'); this.ray = new THREE.Raycaster(); this.screen = null;
     Actor.symbols = store.symbols; addEventListener('resize', () => this.resize()); this.#listen();
-    if (debug.has('debug')) { globalThis.app = this; clock.base = +(debug.get('speed') ?? 1); this.joke = debug.get('joke') ?? undefined; }
+    if (debug.has('debug')) { globalThis.app = this; this.clock = clock; clock.base = +(debug.get('speed') ?? 1); const set = {}; for (const k of ['attack', 'way', 'joke']) if (debug.get(k)) set[k] = debug.get(k); if (debug.get('grand')) set.grand = debug.get('grand') === '1'; if (Object.keys(set).length) this.fight = { ...(!set.joke && { joke: null }), ...set }; }
   }
 
   async start() {
     await loadBasics(); let last = performance.now();
-    const frame = (now) => { requestAnimationFrame(frame); const dt = tick((now - last) / 1000); last = now; if (!this.screen) return; this.screen.update(dt); this.#pace(now); this.renderer.render(this.screen.scene, this.screen.camera); };
+    const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000, dt = tick(real); last = now; if (!this.screen) return; this.screen.update(dt); this.#pace(now); this.renderer.render(this.screen.scene, this.screen.camera); this.screen.overlay?.render(this.renderer, dt, real); };
     requestAnimationFrame(frame); this.resize();
     if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
   }
@@ -32,7 +32,7 @@ class App {
   #pace(now) {
     this.frames = (this.frames ?? 0) + 1; this.since ??= now; if (now - this.since < 2500) return;
     const fps = this.frames / (now - this.since) * 1000; this.frames = 0; this.since = now;
-    if (fps < 32 && this.sharp > 0.75 && !document.hidden) { this.sharp = Math.max(0.75, this.sharp * 0.8); this.resize(); }
+    if (fps < 32 && this.sharp > 0.75 && !document.hidden) { this.sharp = Math.max(0.75, this.sharp * 0.8); this.resize(); } else if (fps < 24 && !document.hidden && this.renderer.shadowMap.enabled) { this.renderer.shadowMap.enabled = false; this.screen.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
   }
 
   resize() {

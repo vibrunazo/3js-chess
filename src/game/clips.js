@@ -7,7 +7,35 @@ import * as THREE from 'three';
 const s = (t, n = 1, p = 0) => Math.sin(t * Math.PI * 2 * n + p);
 const c = (t, n = 1, p = 0) => Math.cos(t * Math.PI * 2 * n + p);
 
+const up = (t, a = 0.2) => Math.min(1, t / a), arc = (t) => Math.sin(Math.PI * t);
+
 const CLIPS = {
+  // the legs of a rider (the rest of the body goes on with whatever it does)
+  saddle: [1, () => ({ upperlegl: [-58, 0, 34], upperlegr: [-58, 0, -34], lowerlegl: [62, 0, 0], lowerlegr: [62, 0, 0] })],
+  // gathering power: low stance, fists at the sides, shaking
+  charge: [0.2, (t) => ({ move: [0.008 * s(t), -0.07 + 0.012 * s(t, 2), 0], spine: [6, 0, 1.2 * s(t)], head: [-10, 0, 0], upperarml: [16, 0, 44], upperarmr: [16, 0, -44], lowerarml: [-78, 0, 0], lowerarmr: [-78, 0, 0], upperlegl: [-26, 0, 24], upperlegr: [-26, 0, -24], lowerlegl: [38, 0, 0], lowerlegr: [38, 0, 0] })],
+  // and letting it out: arms thrown wide, chest up
+  roar: [0.24, (t) => ({ move: [0.01 * s(t), 0.02 * s(t, 2), 0], spine: [-20, 0, 1.5 * s(t)], head: [-24, 0, 0], upperarml: [24, 0, 66 + 3 * s(t)], upperarmr: [24, 0, -66 - 3 * s(t)], lowerarml: [-34, 0, 0], lowerarmr: [-34, 0, 0], upperlegl: [-14, 0, 20], upperlegr: [-14, 0, -20], lowerlegl: [20, 0, 0], lowerlegr: [20, 0, 0] })],
+  // energy drawn together at the hip, then both palms forward
+  gather: [0.3, (t) => ({ move: [0, -0.08 + 0.008 * s(t, 2), -0.03], hips: [0, -34, 0], spine: [8, -26, 0], head: [-4, 52, 0], upperarml: [-46, 0, -34], upperarmr: [26, 0, -18], lowerarml: [-62, 0, 0], lowerarmr: [-84, 0, 0], upperlegl: [-34, 0, 18], upperlegr: [-10, 0, -22], lowerlegl: [44, 0, 0], lowerlegr: [30, 0, 0] })],
+  blast: [0.22, (t) => ({ move: [0, -0.06, 0.05 + 0.012 * s(t, 2)], spine: [12, 0, 0], head: [-10, 0, 0], upperarml: [-88 + 2 * s(t), 0, -12], upperarmr: [-88 - 2 * s(t), 0, 12], upperlegl: [-40, 0, 8], lowerlegl: [48, 0, 0], upperlegr: [28, 0, -8], lowerlegr: [16, 0, 0] })],
+  // flying at somebody, fist first, and hanging in the air
+  fly: [0.3, (t) => ({ move: [0, 0.02 * s(t), 0], spine: [46, 0, 0], head: [-40, 0, 0], upperarmr: [-128, 0, 0], upperarml: [44, 0, 26], lowerarml: [-20, 0, 0], upperlegl: [38 + 4 * s(t), 0, 6], upperlegr: [52 - 4 * s(t), 0, -4], lowerlegl: [26, 0, 0], lowerlegr: [10, 0, 0] })],
+  hover: [1.6, (t) => ({ move: [0, 0.05 * s(t), 0], spine: [-4, 0, 0], head: [12, 0, 0], upperarml: [-24, 0, -26], upperarmr: [-24, 0, 26], lowerarml: [-88, 0, 0], lowerarmr: [-88, 0, 0], upperlegl: [-16, 0, 6], lowerlegl: [34 + 3 * s(t), 0, 0], upperlegr: [4, 0, -4], lowerlegr: [18, 0, 0] })],
+  // short blows for a flurry, left and right
+  jab: [0.18, (t) => ({ move: [0, -0.03, 0.06 * arc(t)], hips: [0, -20 * arc(t), 0], spine: [8, -26 * arc(t), 0], head: [-4, 40 * arc(t), 0], upperarmr: [-30 - 62 * arc(t), 0, 0], lowerarmr: [-88 * (1 - arc(t)), 0, 0], upperarml: [-24, 0, 14], lowerarml: [-92, 0, 0], upperlegl: [-24, 0, 6], lowerlegl: [30, 0, 0], upperlegr: [16, 0, -6], lowerlegr: [12, 0, 0] })],
+  cross: [0.18, (t) => ({ move: [0, -0.03, 0.06 * arc(t)], hips: [0, 20 * arc(t), 0], spine: [8, 26 * arc(t), 0], head: [-4, -40 * arc(t), 0], upperarml: [-30 - 62 * arc(t), 0, 0], lowerarml: [-88 * (1 - arc(t)), 0, 0], upperarmr: [-24, 0, -14], lowerarmr: [-92, 0, 0], upperlegr: [-24, 0, -6], lowerlegr: [30, 0, 0], upperlegl: [16, 0, 6], lowerlegl: [12, 0, 0] })],
+  uppercut: [0.5, (t) => ({ move: [0, -0.1 * (1 - up(t, 0.3)) + 0.05 * up(t, 0.4), 0], hips: [0, -30 + 50 * up(t, 0.4), 0], spine: [14 - 30 * up(t, 0.4), 0, 0], head: [-24 * up(t, 0.4), 0, 0], upperarmr: [20 - 188 * up(t, 0.35), 0, 0], lowerarmr: [-70 * (1 - up(t, 0.4)), 0, 0], upperarml: [10, 0, 30], lowerarml: [-70, 0, 0], upperlegl: [-30 * (1 - up(t, 0.5)), 0, 4], lowerlegl: [40 * (1 - up(t, 0.5)), 0, 0] })],
+  // the draw of a sword: a low lunge with the blade out behind
+  lunge: [0.6, (t) => ({ move: [0, -0.16, 0.04], hips: [0, 24, 0], spine: [34, 18, 0], head: [-30, -36, 0], upperarmr: [58, 0, -40], lowerarmr: [-6, 0, 0], upperarml: [-40, 0, 20], lowerarml: [-60, 0, 0], upperlegl: [-72, 0, 6], lowerlegl: [70, 0, 0], upperlegr: [44, 0, -6], lowerlegr: [20 + 2 * s(t), 0, 0] })],
+  // standing over the board: arms folded, and on guard when somebody could take this piece
+  proud: [2.4, (t) => ({ move: [0, 0.008 * s(t), 0], spine: [-6 + 1.2 * s(t), 0, 0], head: [-6, 0, 0], upperarml: [-42, 0, -24], upperarmr: [-42, 0, 24], lowerarml: [-96, 0, 0], lowerarmr: [-96, 0, 0], upperlegl: [0, 0, 9], upperlegr: [0, 0, -9] })],
+  guard: [0.5, (t) => ({ move: [0, -0.07 + 0.01 * s(t), -0.02], spine: [14, 0, 0], head: [2, 0, 0], upperarml: [-74 + 2 * s(t, 2), 0, -30], upperarmr: [-74 - 2 * s(t, 2), 0, 30], lowerarml: [-104, 0, 0], lowerarmr: [-104, 0, 0], upperlegl: [-34, 0, 16], upperlegr: [6, 0, -18], lowerlegl: [48, 0, 0], lowerlegr: [30, 0, 0] })],
+  stance: [0.9, (t) => ({ move: [0, -0.06 + 0.022 * s(t), 0], hips: [0, -22, 0], spine: [10, -8, 0], head: [-6, 28, 0], upperarml: [-58, 0, 6], lowerarml: [-74, 0, 0], upperarmr: [8, 0, -22], lowerarmr: [-66, 0, 0], upperlegl: [-34, 0, 12], upperlegr: [16, 0, -16], lowerlegl: [44, 0, 0], lowerlegr: [28, 0, 0] })],
+  salute: [1.5, (t) => { const k = up(t, 0.14) * up(1 - t, 0.12); return { spine: [-8 * k, 0, 0], head: [-14 * k, 0, 0], upperarmr: [-168 * k, 0, -6 * k], lowerarmr: [-6 * k, 0, 0], upperarml: [4 * k, 0, 12 * k], move: [0, 0.03 * k * Math.abs(s(t, 2)), 0] }; }],
+  kneel: [2.0, (t) => ({ move: [0, -0.34, 0], spine: [24 + 2 * s(t), 0, 0], head: [22, 0, 0], upperarml: [-34, 0, 0], upperarmr: [-10, 0, -10], lowerarml: [-30, 0, 0], upperlegl: [-88, 0, 8], lowerlegl: [92, 0, 0], upperlegr: [8, 0, -8], lowerlegr: [86, 0, 0] })],
+  hurt: [0.3, (t) => ({ move: [0.012 * s(t, 2), 0, -0.05], spine: [-26, 8 * s(t), 0], head: [-26, 0, 6 * s(t)], upperarml: [-40, 0, 40], upperarmr: [-40, 0, -40], upperlegl: [-22, 0, 8], lowerlegl: [20, 0, 0], upperlegr: [-34, 0, -8], lowerlegr: [30, 0, 0] })],
+  tumble: [0.4, (t) => ({ spine: [-30, 0, 0], head: [-20, 0, 0], upperarml: [-60 + 20 * s(t), 0, 70], upperarmr: [-60 - 20 * s(t), 0, -70], upperlegl: [-40 + 14 * s(t), 0, 12], lowerlegl: [40, 0, 0], upperlegr: [-30 - 14 * s(t), 0, -12], lowerlegr: [50, 0, 0] })],
   // a knight galloping along on its stick horse
   ride: [0.5, (t) => ({ move: [0, 0.10 * Math.abs(s(t, 1)), 0], spine: [9 + 7 * s(t), 0, 0], head: [-7 * s(t), 0, 0], upperlegl: [38 * s(t), 0, 0], lowerlegl: [30 + 25 * c(t), 0, 0], upperlegr: [38 * s(t, 1, 2.4), 0, 0], lowerlegr: [30 + 25 * c(t, 1, 2.4), 0, 0] })],
   panic: [0.45, (t) => ({ move: [0, 0.09 * Math.abs(s(t)), 0], spine: [-4, 0, 6 * s(t)], head: [-8, 24 * s(t), 0], upperarml: [0, 0, 148 + 22 * s(t, 2)], upperarmr: [0, 0, -148 + 22 * s(t, 2)], upperlegl: [34 * s(t), 0, 0], lowerlegl: [28, 0, 0], upperlegr: [-34 * s(t), 0, 0], lowerlegr: [28, 0, 0] })],

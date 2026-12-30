@@ -3,11 +3,11 @@ import { save, store } from './progress.js';
 
 // how many takes there are of each sound, and how loud it is
 const SFX = {
-  tap: [1, 0.5], select: [2, 0.5], step_grass: [4, 0.35], step_snow: [4, 0.4], step_stone: [4, 0.35], land: [4, 0.5], drop: [3, 0.5],
-  hoof: [4, 0.6], swing: [3, 0.45], whoosh: [2, 0.6], slash: [3, 0.6], bonk: [4, 0.8], thud: [3, 0.8], bodyfall: [2, 0.6], poof: [2, 0.6], pop: [3, 0.6], twinkle: [2, 0.5],
-  throw: [2, 0.5], magic: [2, 0.5], ice: [2, 0.55], shatter: [3, 0.6], snow: [3, 0.7], fire: [2, 0.6], boom: [2, 0.55], puff: [1, 0.5],
-  hint: [1, 0.5], check: [1, 0.55], coin: [4, 0.4], star: [3, 0.55], chest: [1, 0.7], lock: [1, 0.6],
-  chicken: [1, 0.7], yay: [1, 0.55], boing: [1, 0.55], whistle_up: [1, 0.4], whistle_down: [1, 0.4], splat: [1, 0.7], laugh: [1, 0.55], uhuh: [1, 0.55], wahh: [1, 0.45], tada: [1, 0.55], gong: [1, 0.6], trombone: [1, 0.6],
+  tap: [1, 0.4], select: [2, 0.5], no: [1, 0.6], equip: [1, 0.5], hint: [1, 0.5], check: [1, 0.6], rewind: [1, 0.55], lock: [1, 0.6], coin: [4, 0.35], star: [3, 0.6], chest: [1, 0.7], found: [1, 0.55], win: [1, 0.55], gong: [1, 0.65],
+  step_grass: [4, 0.35], step_snow: [4, 0.4], step_stone: [4, 0.35], land: [4, 0.5], drop: [3, 0.45], run: [2, 0.5], hoof: [4, 0.6], gallop: [2, 0.6], neigh: [2, 0.45], bodyfall: [2, 0.6],
+  blink: [3, 0.45], dash: [3, 0.5], whoosh: [2, 0.6], swing: [3, 0.5], shing: [2, 0.4], clang: [3, 0.45], slash: [3, 0.6], slash_big: [2, 0.65], hit: [4, 0.6], hit_big: [3, 0.8],
+  charge: [2, 0.5], power: [2, 0.65], beam: [2, 0.6], shot: [3, 0.45], cannon: [2, 0.7], explosion: [3, 0.75], quake: [2, 0.7], blastoff: [2, 0.55], cutin: [1, 0.6], boom: [2, 0.55],
+  dissolve: [2, 0.5], portal: [1, 0.6], twinkle: [2, 0.5], ice: [2, 0.55], shatter: [3, 0.6], fire: [2, 0.6], laugh: [1, 0.5],
 };
 const TUNES = { map: ['map_a', 'map_b'], humans: ['humans_a', 'humans_b'], orcs: ['orcs_a', 'orcs_b'], undead: ['undead_a', 'undead_b'], frost: ['frost_a', 'frost_b'], dragons: ['dragons_a', 'dragons_b'], victory: ['victory'], defeat: ['defeat'] };
 const FADE = 2.2, MUSIC_VOLUME = 0.38;

@@ -1,10 +1,11 @@
-// node tools/dev/play.mjs "<query>" <script.mjs> [width height]: opens the game (dev server on port 5199) in Chrome and GAME=<address> opens another copy.
+// node tools/dev/play.mjs "<query>" <script.mjs> [width height]: opens the game (dev server on port 5199) in Chrome and
 // hands the page to the script's default export: async ({ page, shot, sleep, log }) => {...}. Page errors end the run.
+// GAME=<address> opens another copy. CHROME=<path> uses that browser and draws without a graphics chip (slow).
 import { chromium } from 'playwright-core';
 import { pathToFileURL } from 'node:url';
 
 const [query, script, w = 1280, h = 800] = process.argv.slice(2);
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), headless: true, args: [...(process.env.CHROME ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu']), '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const touch = !!process.env.TOUCH, page = await browser.newPage({ viewport: { width: +w, height: +h }, hasTouch: touch, isMobile: touch }); // TOUCH=1: a phone or tablet
 let errors = 0;
 page.on('pageerror', (e) => { errors++; console.log('PAGE ERROR', e.stack ?? e.message); });

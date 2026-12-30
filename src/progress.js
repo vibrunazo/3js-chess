@@ -1,12 +1,19 @@
 // What the game remembers, and the rating it keeps to itself. The player never sees the number: it only decides how
 // strong the next opponent plays. A grown-up can read it in the browser's console: chessProgress().elo
 import { VILLAGES } from './game/villages.js';
-import { HATS } from './game/assets.js';
+import { GEAR } from './game/gear.js';
 
 const KEY = '3js-chess';
-const fresh = () => ({ version: 1, elo: 200, games: 0, wins: 0, losses: 0, stars: {}, army: 'humans', coins: 0, chests: 0, hats: [], off: [], sound: true, music: true, symbols: false, match: null, seen: {} });
+const fresh = () => ({ version: 2, elo: 200, games: 0, wins: 0, losses: 0, stars: {}, army: 'humans', coins: 0, chests: 0, gear: [], off: [], sound: true, music: true, symbols: false, match: null, seen: {} });
 
-function read() { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return fresh(); } }
+// what the chests of the first version held: who had won such a hat finds a piece of gear in its place
+const HATS = ['party', 'propeller', 'banana', 'chef', 'duck', 'pirate', 'top', 'poop', 'flower', 'pot', 'unicorn', 'cactus', 'pizza', 'boot', 'cheese', 'ufo'];
+function read() {
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY)), all = { ...fresh(), ...old };
+    if (old?.hats) { const now = (list = []) => list.map((h) => GEAR[HATS.indexOf(h)]).filter(Boolean); Object.assign(all, { version: 2, gear: now(old.hats), off: now(old.off) }); delete all.hats; } return all;
+  } catch { return fresh(); }
+}
 export const store = read();
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private window: play on without saving */ } }
 export function forget() { for (const k of Object.keys(store)) delete store[k]; Object.assign(store, fresh()); save(); }
@@ -39,15 +46,15 @@ export function rate(opponent, score) {
 
 export const chestPrice = () => Math.min(60, 20 + store.chests * 6);
 
-/** Pays for a chest and gives a new hat; null when every hat has been found (the coins stay). */
+/** Pays for a chest and gives a new piece of gear; null when all have been found (the coins stay). */
 export function openChest() {
-  const left = HATS.filter((h) => !store.hats.includes(h));
+  const left = GEAR.filter((h) => !store.gear.includes(h));
   if (!left.length || store.coins < chestPrice()) return null;
   store.coins -= chestPrice(); store.chests++;
-  const hat = store.chests <= 2 ? left[0] : left[Math.floor(Math.random() * left.length)];
-  store.hats.push(hat); save(); return hat;
+  const found = store.chests <= 2 ? left[0] : left[Math.floor(Math.random() * left.length)];
+  store.gear.push(found); save(); return found;
 }
 
-export const canOpenChest = () => store.coins >= chestPrice() && store.hats.length < HATS.length;
-/** The hats the pawns wear: all that were won, except those that were taken off. */
-export const wornHats = () => store.hats.filter((h) => !store.off.includes(h)).reverse();
+export const canOpenChest = () => store.coins >= chestPrice() && store.gear.length < GEAR.length;
+/** The gear the pawns wear: all that was won, except what was taken off. */
+export const wornGear = () => store.gear.filter((h) => !store.off.includes(h)).reverse();

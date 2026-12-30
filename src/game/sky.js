@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { prop } from './assets.js';
 import { rand } from './clock.js';
 
-export function gradient([top, bottom]) {
+/** A sky of two or more colours, from the top down. */
+export function gradient(colours) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 256);
-  f.addColorStop(0, top); f.addColorStop(1, bottom); g.fillStyle = f; g.fillRect(0, 0, 4, 256);
+  colours.forEach((k, i) => f.addColorStop(i / (colours.length - 1), k)); g.fillStyle = f; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -16,7 +17,7 @@ export function lights(scene, [above, below, sunny], span = 9, at = [5, 12, 6]) 
 }
 
 /** Clouds drifting past in a box; returns their update function. */
-export function clouds(scene, n, { x, y, z, size = [1, 2.4] }) {
-  const all = Array.from({ length: n }, () => { const c = prop('cloud', rand(...size)); c.position.set(rand(-x, x), rand(...y), rand(...z)); c.traverse((o) => { o.castShadow = false; }); c.userData.speed = rand(0.12, 0.4); scene.add(c); return c; });
-  return (dt) => { for (const c of all) { c.position.x += c.userData.speed * dt; if (c.position.x > x) c.position.x = -x; } };
+export function clouds(scene, n, { x, y, z, size = [1, 2.4], colour = null }) {
+  let paint; const group = new THREE.Group(); scene.add(group); const all = Array.from({ length: n }, () => { const c = prop('cloud', rand(...size)); if (colour) c.traverse((o) => { if (o.isMesh) { paint ??= Object.assign(o.material.clone(), { userData: o.material.userData }); paint.color.set(colour); o.material = paint; } }); c.position.set(rand(-x, x), rand(...y), rand(...z)); c.traverse((o) => { o.castShadow = false; }); c.userData.speed = rand(0.12, 0.4); group.add(c); return c; });
+  const drift = (dt) => { for (const c of all) { c.position.x += c.userData.speed * dt; if (c.position.x > x) c.position.x = -x; } }; drift.group = group; return drift;
 }
