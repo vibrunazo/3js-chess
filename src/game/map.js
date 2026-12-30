@@ -46,7 +46,7 @@ export class WorldMap {
   /** Puts the player's king of the chosen army on the island where the player is. */
   async dress(army) {
     await loadArmy(army, ['king']); const me = await Actor.make(army, 'king', 'w'), old = this.me; me.disc.visible = me.sign.visible = false; me.group.scale.setScalar(1.5);
-    me.home = 0.5; me.group.rotation.y = 0.5; me.at.copy(this.#footing(this.here)); this.scene.add(me.group); this.me = me; if (old) { old.dispose(); this.fx.puff(me.point(0.8), { n: 20, size: 0.25 }); this.show.wave(me.at.clone(), { colour: POWER.w[1], size: 2.4 }); this.fx.burst(me.point(0.6), { n: 24, colours: POWER.w }); sound('power', { volume: 0.7 }); me.act('roar'); }
+    me.home = me.group.rotation.y = -0.1; me.at.copy(this.#footing(this.here)); this.scene.add(me.group); this.me = me; if (old) { old.dispose(); this.fx.puff(me.point(0.8), { n: 20, size: 0.25 }); this.show.wave(me.at.clone(), { colour: POWER.w[1], size: 2.4 }); this.fx.burst(me.point(0.6), { n: 24, colours: POWER.w }); sound('power', { volume: 0.7 }); me.act('roar'); }
   }
 
   #footing(i) { return placeOf(i).add(V(-1.7, 0.02, 2.0)); }

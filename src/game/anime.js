@@ -107,8 +107,8 @@ export class Show {
 
   /** Big letters burst out of a point. */
   word(name, at, { colour = '#ffcf2e', size = 1, seconds = 0.75, lean = rand(-0.12, 0.12), up = 0 } = {}) {
-    const { map, wide } = letters(name, colour), s = this.#add(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, rotation: lean })), 12), high = 0.62 * size; s.position.copy(at); s.onBeforeRender = keepInside;
-    tween(seconds, (t) => { const k = t < 0.16 ? 1.4 - 0.4 * (t / 0.16) : 1 + 0.05 * Math.sin(t * 60) * (1 - t); s.scale.set(high * wide * k, high * k, 1); s.material.opacity = t > 0.75 ? (1 - t) * 4 : 1; s.position.y = at.y + up * t; }, ease.linear).then(() => this.#drop(s)); return s;
+    const { map, wide } = letters(name, colour), box = this.#add(new THREE.Group(), 12), s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, rotation: lean })), high = 0.62 * size; box.add(s); s.position.copy(at); s.onBeforeRender = keepInside; // in a group, because three.js draws groups in order
+    tween(seconds, (t) => { const k = t < 0.16 ? 1.4 - 0.4 * (t / 0.16) : 1 + 0.05 * Math.sin(t * 60) * (1 - t); s.scale.set(high * wide * k, high * k, 1); s.material.opacity = t > 0.75 ? (1 - t) * 4 : 1; s.position.y = at.y + up * t; }, ease.linear).then(() => { this.#drop(box); s.material.dispose(); }); return s;
   }
 
   /** A ring racing outwards over the ground, or upright when `facing` gives its direction. */

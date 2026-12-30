@@ -1,13 +1,15 @@
 # 3js-chess
 
-A battle chess game for children who can't read yet. Sail from island to island, attack each village, and watch the
-pieces fight it out when one takes another. It runs in the browser, on computers, tablets and phones.
+A battle chess game that plays like an action anime, for children who can't read yet. Fly from island to island, challenge
+each king, and watch the pieces fight it out when one takes another: sword duels, energy beams, meteor kicks. It runs in the
+browser, on computers, tablets and phones.
 
-![A little dragon breathes fire at a pawn in a top hat](docs/dragon.jpg)
+![A bishop fires an energy beam at a goblin](docs/beam.jpg)
 
 | | |
 |---|---|
-| ![The map with the island of the undead](docs/map.jpg) | ![A game with hats won from treasure chests](docs/board.jpg) |
+| ![The king faces the undead on the map](docs/map.jpg) | ![A game against the orcs](docs/board.jpg) |
+| ![A pawn with spiky hair knocks a dragon into the air](docs/fight.jpg) | |
 
 ## The game
 
@@ -16,9 +18,12 @@ pieces fight it out when one takes another. It runs in the browser, on computers
 - **Opponents that start out hopeless and slowly get better.** Every village has three stars, and each star is a
   stronger opponent. The first one mostly moves at random; the last one takes some beating.
 - **Beat a village and you can play as its army.** You start as the humans.
-- **Coins and hats.** Captures and finished games give coins, also when you lose. Coins open treasure chests, and chests hold
-  silly hats for your pawns.
-- **No reading.** Everything is pictures, sounds and a pointing hand. Tap a piece to see where it can go, or drag it.
+- **Captures are fights.** Each piece has its own attacks, and the big ones begin with a close-up of whoever strikes. Now and then
+  one ends in a joke.
+- **Coins and gear.** Captures and finished games give coins, also when you lose. Coins open treasure chests, and chests hold
+  gear for your pawns: demon masks, halos, a comet's tail.
+- **No reading.** Everything is pictures and sounds; the big letters in a fight are only there to look good. Tap a piece to see
+  where it can go, or drag it.
 - **Gentle.** You can take moves back and ask for a hint, there is no clock, and a hopeless opponent gives up by itself.
 
 ### For grown-ups
@@ -43,7 +48,7 @@ npm run dev
 ### Your own sounds
 
 Sounds you may use but not share, for example from a paid service, go in `private/sounds/`. Git ignores that folder. Name them
-like the ones in `public/audio/sfx/`: `chicken_1.mp3`, `chicken_2.mp3` and so on, with as many takes as you like. The game then
+like the ones in `public/audio/sfx/`: `beam_1.mp3`, `beam_2.mp3` and so on, with as many takes as you like. The game then
 plays them instead of the free ones, in `npm run dev` and in `npm run build:private`, which writes to `dist-private/`.
 `npm run build` always leaves them out, so its result is safe to put online.
 
@@ -55,8 +60,10 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 |---|---|
 | `src/engine/` | the opponent: [p4wn](https://github.com/douglasbagnall/p4wn) with a layer that makes it play badly on purpose, in a worker |
 | `src/game/` | the map, the match, the battles; `villages.js` holds every village as data |
+| `src/game/heroes/` | turns the characters into anime fighters when they load: new builds, faces, hair, capes and weapons |
+| `src/game/anime.js`, `toon.js` | the drawn look: ink outlines, flat shading, auras, beams, speed lines, sound words |
 | `src/ui/` | buttons, sheets and rewards |
-| `src/progress.js` | stars, coins, hats and the hidden rating |
+| `src/progress.js` | stars, coins, gear and the hidden rating |
 | `tools/blender/` | scripts that build every character, island and prop in Blender |
 | `tools/audio/` | scripts that make the sound effects and cut the music |
 | `tools/dev/` | an automatic player and picture tools for testing |
@@ -71,7 +78,9 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
    `blender -b --factory-startup --python tools/blender/build.py -- frost`
 2. Run `node tools/shrink_models.mjs` to make the models small enough for the web.
 3. Add an entry to `src/game/villages.js`: colours, strengths, how its people walk, and what each piece does when it captures.
-4. Add its tunes to `public/audio/music/` and to the list in `src/audio.js`.
+4. Say in `src/game/heroes/cast.js` what each of the six wears and carries. While `npm run dev` runs,
+   `/tools/dev/lineup.html` shows them side by side.
+5. Add its tunes to `public/audio/music/` and to the list in `src/audio.js`.
 
 `npm test` checks that nothing is missing.
 
