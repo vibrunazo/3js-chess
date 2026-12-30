@@ -18,8 +18,8 @@ browser, on computers, tablets and phones.
 - **Opponents that start out hopeless and slowly get better.** Every village has three stars, and each star is a
   stronger opponent. The first one mostly moves at random; the last one takes some beating.
 - **Beat a village and you can play as its army.** You start as the humans.
-- **Captures are fights.** Each piece has its own attacks, and the big ones begin with a close-up of whoever strikes. Now and then
-  one ends in a joke.
+- **Captures are fights, and every two characters have their own.** A knight takes a goblin in another way than a skeleton,
+  and a dragon does it differently again: 750 fights to discover. Now and then one ends in a joke. A tap speeds them up.
 - **Coins and gear.** Captures and finished games give coins, also when you lose. Coins open treasure chests, and chests hold
   gear for your pawns: demon masks, halos, a comet's tail.
 - **No reading.** Everything is pictures and sounds; the big letters in a fight are only there to look good. Tap a piece to see
@@ -60,6 +60,7 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 |---|---|
 | `src/engine/` | the opponent: [p4wn](https://github.com/douglasbagnall/p4wn) with a layer that makes it play badly on purpose, in a worker |
 | `src/game/` | the map, the match, the battles; `villages.js` holds every village as data |
+| `src/game/fights/` | what fights are made of: defences, tricks, finishing moves and exits; `book.js` says which two characters get what |
 | `src/game/heroes/` | turns the characters into anime fighters when they load: new builds, faces, hair, capes and weapons |
 | `src/game/anime.js`, `toon.js` | the drawn look: ink outlines, flat shading, auras, beams, speed lines, sound words |
 | `src/ui/` | buttons, sheets and rewards |
@@ -67,7 +68,7 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 | `art/` | the Blender files of every character, island and prop; [its readme](art/README.md) says what they hold |
 | `tools/blender/` | the scripts that build them, and the game's models, from KayKit's parts |
 | `tools/audio/` | scripts that make the sound effects and cut the music |
-| `tools/dev/` | an automatic player and picture tools for testing |
+| `tools/dev/` | an automatic player and picture tools for testing; `fights.mjs` plays any fight and draws it as a strip |
 
 [chess.js](https://github.com/jhlywa/chess.js) is the referee, and [three.js](https://threejs.org) draws it all.
 
@@ -78,7 +79,8 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
    [KayKit Complete Collection](https://kaylousberg.itch.io/kaykit-complete) and run them in Blender 5.2:
    `blender -b --factory-startup --python tools/blender/build.py -- frost`
 2. Run `node tools/shrink_models.mjs` to make the models small enough for the web.
-3. Add an entry to `src/game/villages.js`: colours, strengths, how its people walk, and what each piece does when it captures.
+3. Add an entry to `src/game/villages.js`: colours, strengths, how its people walk, and what their blows shine with.
+   Then its fights: in `src/game/fights/`, five defences in `answers.js`, and who does what to whom in `book.js`.
 4. Say in `src/game/heroes/cast.js` what each of the six wears and carries. While `npm run dev` runs,
    `/tools/dev/lineup.html` shows them side by side.
 5. Add its tunes to `public/audio/music/` and to the list in `src/audio.js`.

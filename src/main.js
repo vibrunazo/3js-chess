@@ -9,7 +9,7 @@ import { Match } from './game/match.js';
 import { nextStar, opponentElo, store } from './progress.js';
 import { Ui } from './ui/ui.js';
 
-// for development: ?debug&village=orcs&star=2&speed=6&attack=beam&way=burst&grand=1&joke=stare
+// for development: ?debug&village=orcs&star=2&speed=6&move=beam&end=burst&trick=lock&grand=1
 const debug = new URLSearchParams(location.search);
 
 class App {
@@ -18,15 +18,18 @@ class App {
     this.renderer.shadowMap.enabled = true;
     this.ui = new Ui(this, document.getElementById('ui')); this.curtain = document.getElementById('curtain'); this.ray = new THREE.Raycaster(); this.screen = null;
     Actor.symbols = store.symbols; addEventListener('resize', () => this.resize()); this.#listen();
-    if (debug.has('debug')) { globalThis.app = this; this.clock = clock; clock.base = +(debug.get('speed') ?? 1); const set = {}; for (const k of ['attack', 'way', 'joke']) if (debug.get(k)) set[k] = debug.get(k); if (debug.get('grand')) set.grand = debug.get('grand') === '1'; if (Object.keys(set).length) this.fight = { ...(!set.joke && { joke: null }), ...set }; }
+    if (debug.has('debug')) { globalThis.app = this; this.clock = clock; clock.base = +(debug.get('speed') ?? 1); const set = {}; for (const k of ['move', 'end', 'trick']) if (debug.get(k)) set[k] = debug.get(k); if (debug.get('grand')) set.grand = debug.get('grand') === '1'; if (Object.keys(set).length) this.fight = set; }
   }
 
   async start() {
     await loadBasics(); let last = performance.now();
-    const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000, dt = tick(real); last = now; if (!this.screen) return; this.screen.update(dt); this.#pace(now); this.renderer.render(this.screen.scene, this.screen.camera); this.screen.overlay?.render(this.renderer, dt, real); };
+    const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000; last = now; if (this.paused) return; this.step(real); this.#pace(now); };
     requestAnimationFrame(frame); this.resize();
     if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
   }
+
+  /** One picture, `real` seconds after the last one. tools/dev/fights.mjs pauses the game and calls this itself. */
+  step(real, draw = true) { const dt = tick(real); if (!this.screen) return; this.screen.update(dt); if (!draw) return; this.renderer.render(this.screen.scene, this.screen.camera); this.screen.overlay?.render(this.renderer, dt, real); }
 
   /** Slow devices get fewer pixels rather than a slide show. */
   #pace(now) {

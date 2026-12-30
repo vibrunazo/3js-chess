@@ -11,7 +11,7 @@ globalThis.self ??= globalThis;
 const vite = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 after(() => vite.close());
 const progress = await vite.ssrLoadModule('/src/progress.js'), { VILLAGES } = await vite.ssrLoadModule('/src/game/villages.js');
-const { ATTACK_NAMES, KI_NAMES, WAY_NAMES } = await vite.ssrLoadModule('/src/game/battle.js'), { PIECES } = await vite.ssrLoadModule('/src/game/assets.js'), { GEAR } = await vite.ssrLoadModule('/src/game/gear.js'), { CAST } = await vite.ssrLoadModule('/src/game/heroes/cast.js');
+const { PIECES } = await vite.ssrLoadModule('/src/game/assets.js'), { GEAR } = await vite.ssrLoadModule('/src/game/gear.js'), { CAST } = await vite.ssrLoadModule('/src/game/heroes/cast.js');
 const { store } = progress;
 
 test('villages open one after the other, and beaten ones lend their army', () => {
@@ -61,8 +61,6 @@ test('every village has its models, its tunes, and moves that exist', async () =
     for (const piece of Object.values(PIECES)) {
       assert.ok(existsSync(`public/models/${v.id}_${piece}.glb`), `${v.id}_${piece}`);
       assert.ok(CAST[v.id]?.[piece]?.gear, `the gear of ${v.id}_${piece}`);
-      const [attack, power, ways] = v.fights[piece]; assert.ok(ATTACK_NAMES.includes(attack), `${v.id} ${piece}: ${attack}`); assert.ok(KI_NAMES.includes(power), `${v.id} ${piece}: ${power}`);
-      for (const way of ways) assert.ok(WAY_NAMES.includes(way), `${v.id} ${piece}: ${way}`);
     }
   }
 });
