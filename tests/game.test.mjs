@@ -71,3 +71,10 @@ test('every sound the game asks for is there', () => {
   assert.equal(files.length, Object.values(takes).reduce((a, b) => a + b), 'and none that it never plays');
   const code = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => readFileSync(`src/${f}`, 'utf8')).join('\n'); for (const [, name] of code.matchAll(/\bsound(?:\(|: )'(\w+)'/g)) assert.ok(name in takes, name);
 });
+
+test('side missions give a star for every round, a belt for every finished one, and leave the rating alone', async () => {
+  const { MISSIONS, BELTS } = await vite.ssrLoadModule('/src/game/missions.js'); progress.forget(); const elo = store.elo, [first, second] = MISSIONS.map((m) => m.id); assert.equal(BELTS.length, MISSIONS.length + 1);
+  assert.equal(progress.nextRound(first), 1); const one = progress.learn(first, 1); assert.deepEqual([one.before, one.after, one.belt], [0, 1, false]); assert.equal(progress.nextRound(first), 2); assert.equal(store.coins, one.earned);
+  assert.ok(progress.learn(first, 1).earned < one.earned, 'a repeat gives less'); assert.equal(progress.skillOf(first), 1); progress.learn(first, 2); assert.equal(progress.beltOf(), 0); assert.ok(progress.learn(first, 3).belt); assert.equal(progress.beltOf(), 1); assert.ok(!progress.learn(first, 3).belt);
+  assert.equal(progress.nextRound(first), 1, 'a finished mission starts over'); assert.equal(progress.skillOf(second), 0); assert.equal(store.elo, elo); assert.equal(store.games, 0); assert.deepEqual(store.stars, {});
+});

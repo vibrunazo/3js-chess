@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { Chess } from 'chess.js';
 import { askHint, askMove } from '../engine/client.js';
 import { sound, tune } from '../audio.js';
-import { rate, save, starsOf, store, wornGear } from '../progress.js';
+import { learn, rate, save, starsOf, store, wornGear } from '../progress.js';
 import { island, loadArmy, PIECES } from './assets.js';
 import { Show } from './anime.js';
 import { Actor } from './actor.js';
+import { ARENA, arena } from './arena.js';
 import { battle } from './battle.js';
 import { Board, spot, TOP } from './board.js';
 import { MatchCamera } from './camera.js';
@@ -20,9 +21,10 @@ export const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const MERCY = 5; // turns a hopeless king holds out before it gives up
 
 export class Match {
-  constructor(app, { id, star, elo, pgn }) {
-    Object.assign(this, { app, id, star, elo, home: village(id) });
-    this.armies = { w: store.army, b: id }; this.chess = new Chess(); if (pgn) try { this.chess.loadPgn(pgn); } catch { /* start afresh */ }
+  /** A game against a village, or with `drill` (see drill.js) a round of a side mission on the training arena. */
+  constructor(app, { id, star, elo, pgn, drill = null }) {
+    Object.assign(this, { app, id, star, elo, drill, home: drill ? ARENA : village(id) });
+    this.armies = { w: store.army, b: drill?.foe ?? id }; this.chess = drill ? new Chess(drill.fen) : new Chess(); if (pgn) try { this.chess.loadPgn(pgn); } catch { /* start afresh */ }
     this.scene = new THREE.Scene(); this.scene.background = gradient(this.home.sky); this.view = new MatchCamera(); this.camera = this.view.cam;
     this.fx = new Fx(this.scene); this.busy = true; this.chosen = null; this.hopeless = 0; this.quiet = 0; this.earned = 0; this.over = false; this.held = this.drag = null;
     this.show = new Show(this.scene, this.fx, this.view, sound); this.overlay = this.show.overlay; this.grand = 0;
@@ -30,7 +32,7 @@ export class Match {
   }
 
   async open() {
-    const [land] = await Promise.all([island(this.id), loadArmy(this.armies.w), loadArmy(this.armies.b)]);
+    const [land] = await Promise.all([this.drill ? arena() : island(this.id), loadArmy(this.armies.w, this.drill?.cast('w')), loadArmy(this.armies.b, this.drill?.cast('b'))]);
     lights(this.scene, this.home.light); this.scene.add(land); land.position.y = -0.02; this.land = land;
     this.board = this.stage.board = new Board(this.scene, this.home); this.drift = clouds(this.scene, 9, { x: 34, y: [-9, -3], z: [-26, 12], size: [2, 4] });
     await this.board.setup(this.chess, this.armies, wornGear());
@@ -39,14 +41,17 @@ export class Match {
 
   /** Runs once the match is on screen. */
   async begin() {
-    tune(this.id); this.app.ui.match(this); this.#showBalance();
+    tune(this.armies.b); this.app.ui.match(this); this.#showBalance();
     const { pos, look } = this.view.home; this.view.away = true; this.view.pos.set(6.5, 1.5, 9); this.view.look.set(0, 1.0, 0);
     wait(0.5).then(() => this.view.go(pos.clone(), look.clone(), 1.7)).then(() => { this.view.away = false; });
     await this.board.arrive(this.fx, (a) => { sound('land', { volume: 0.6 }); this.fx.gale(a.at, { n: 3, size: 0.07, speed: 1.6 }); }); clock.hurry = 1;
-    this.#showLast(); this.#next();
+    if (this.drill && !this.drill.known) await this.#brief(); this.#showLast(); this.#next();
   }
 
-  resize(w, h) { this.view.resize(w, h, w > h ? 0.84 : 0.8); }
+  resize(w, h) {
+    const bar = THREE.MathUtils.clamp(0.1 * Math.min(w, h), 46, 80) + (h > w ? 100 : 36); // in a mission everything happens on the far rows: they stay clear of the bar at the top (on a phone on its side it hangs at the left)
+    this.view.resize(w, h, w > h && (!this.drill || h <= 480) ? 0.84 : this.drill ? 1 - 2 * bar / h : 0.8);
+  }
 
   update(dt) {
     this.board?.update(dt); this.fx.update(dt); if (this.mine && this.chosen && Math.random() < dt * 9) this.fx.rise(this.chosen.at, { n: 1, colours: POWER.w, spread: 0.4, up: 2.6 }); this.view.update(dt); this.drift?.(dt);
@@ -60,7 +65,7 @@ export class Match {
   get mine() { return !this.busy && !this.closed && this.chess.turn() === 'w'; }
 
   #next() {
-    this.#moods(); if (this.#finished()) return;
+    this.#moods(); this.drill?.light(this.chess, this.board); this.app.ui.pips?.(this.drill?.left(this.chess)); if (this.#finished()) return;
     this.#keep();
     this.app.ui.turn(this.chess.turn()); this.quiet = 0;
     if (this.chess.isCheck()) { this.board.mark('danger', this.board.king(this.chess.turn()).square); sound('check'); }
@@ -68,11 +73,11 @@ export class Match {
   }
 
   /** Remembers the game, so that it goes on after the page was closed. */
-  #keep() { store.match = { id: this.id, star: this.star, elo: this.elo, army: this.armies.w, pgn: this.chess.pgn() }; save(); }
+  #keep() { if (this.drill) return; store.match = { id: this.id, star: this.star, elo: this.elo, army: this.armies.w, pgn: this.chess.pgn() }; save(); }
 
   async #enemy() {
     this.busy = true; this.app.ui.tools(false); const king = this.board.king('b'), bubble = this.#thinking(king);
-    const [thought] = await Promise.all([askMove(this.chess.fen(), this.elo), wait(this.chess.history().length < 4 ? 0.7 : 0.45 + Math.random() * 0.7)]);
+    const [thought] = await Promise.all([this.drill ? this.drill.reply(this.chess) : askMove(this.chess.fen(), this.elo), wait(this.chess.history().length < 4 ? 0.7 : 0.45 + Math.random() * 0.7)]);
     bubble(); if (this.closed) return; await this.#move(thought ?? pick(this.chess.moves({ verbose: true })));
   }
 
@@ -90,7 +95,7 @@ export class Match {
     if (m.captured) {
       const place = m.flags.includes('e') ? to[0] + from[1] : to, victim = this.board.actors.get(place); this.board.actors.delete(place); this.board.reseat(from, to);
       this.board.beaten.add(victim); await this.#fight(a, victim, goal, m); this.board.beaten.delete(victim); this.board.bench(victim);
-      if (m.color === 'w') { this.earned += VALUE[m.captured]; this.app.ui.coins(VALUE[m.captured], this.#onScreen(victim.at)); }
+      if (m.color === 'w' && !this.drill) { this.earned += VALUE[m.captured]; this.app.ui.coins(VALUE[m.captured], this.#onScreen(victim.at)); }
       this.board.side(m.color).filter((x) => x !== a && Math.random() < 0.3).forEach((x) => { x.play(pick(x.village.cheer)); wait(1.3).then(() => { if (!x.busy && !this.closed) x.idle(); }); });
     } else {
       this.board.reseat(from, to); a.busy = true;
@@ -137,7 +142,7 @@ export class Match {
   // ---- the end ----
 
   #finished() {
-    const c = this.chess, side = c.turn();
+    const c = this.chess, side = c.turn(), how = this.drill?.judge(c); if (this.drill) { if (how) this.#dismiss(how === 'won'); return !!how; }
     if (c.isCheckmate()) { this.#end(side === 'b' ? 1 : 0, 'mate'); return true; }
     if (c.isGameOver()) { this.#end(0.5, 'draw'); return true; }
     if (side === 'b') { // a king who has lost everything gives up: finding the mate is hard for a beginner
@@ -162,16 +167,35 @@ export class Match {
     if (this.closed) return; this.app.ui.result({ score, id: this.id, star: this.star, before, after: starsOf(this.id), earned: this.earned, unlocked: score === 1 && !wasOpen, how });
   }
 
-  /** The winning king lets all its power go, and the wave sweeps the other army off the board. */
-  async #finale(winner) {
+  /** Before the first try: a look at the enemy it is about, who laughs, or at the square where the pawn wants to go. */
+  async #brief() {
+    const { drill, board, show } = this, at = drill.target(this.chess), who = board.actors.get(at); if (!who) { board.mark('gate', at); const p = spot(at); sound('twinkle'); for (const size of [1.2, 2]) show.wave(p.clone().setY(TOP + 0.04), { colour: '#ffd84a', size, seconds: 0.7 }); this.fx.rise(p, { n: 26, colours: ['#fff3c4', '#ffd84a', '#ffb52e'], spread: 0.35, up: 3 }); return void await wait(0.9); }
+    const eye = who.at.clone().add(new THREE.Vector3(who.at.x > 0 ? -1.3 : 1.3, 0.95, 2.5)), line = eye.clone().sub(who.at).setY(0), long = line.length(); line.normalize(); const aside = board.all.filter((x) => { const d = x.at.clone().sub(who.at).setY(0), k = d.dot(line); return x !== who && k > 0.2 && k < long + 1 && Math.sqrt(Math.max(0, d.lengthSq() - k * k)) < 0.9; }); for (const x of aside) x.group.visible = false; // nobody stands in the way
+    this.app.ui.duel(true); await this.view.shot({ pos: eye, look: who.at.clone().setY(TOP + 0.7), lens: 34, roll: -0.06, seconds: 0.45 }); board.mark('aim', at); show.wave(who.at.clone().setY(TOP + 0.04), { colour: '#ff3b2f', size: 1.8 }); sound('laugh'); who.play('laugh', { fade: 0.1 }); show.word('menace', who.at.clone().add(new THREE.Vector3(0.1, 1.75, 0)), { colour: '#ff3b2f', size: 0.7, seconds: 1.1 });
+    await wait(1.15); who.idle(); this.app.ui.duel(false); const back = this.view.back(0.45); await wait(0.3); for (const x of aside) x.group.visible = true; await back; clock.hurry = 1;
+  }
+
+  /** The end of a round of a side mission. A lost one is no defeat: the enemy laughs, and the last move can be taken back. */
+  async #dismiss(won) {
+    const { drill, board } = this; this.busy = this.over = true; this.app.ui.tools(false); board.unmark('flee', 'later');
+    if (won) { const got = learn(drill.id, drill.round); await this.#finale('w', drill.round < 3 || got.after === got.before); if (!this.closed) this.app.ui.passed({ ...got, drill }); return; }
+    const foe = board.actors.get(drill.goal === 'crown' ? board.king('b').square : drill.target(this.chess)) ?? board.king('b'); foe.play('laugh', { fade: 0.1 }); sound('laugh'); this.show.wave(foe.at.clone().setY(TOP + 0.04), { colour: POWER.b[1], size: 2.2 }); this.show.word('menace', foe.at.clone().add(new THREE.Vector3(0, 1.7, 0)), { colour: POWER.b[1], size: 0.8, seconds: 1.2 });
+    await wait(1.4); if (this.closed) return; foe.idle(); this.app.ui.slipped(this);
+  }
+
+  /** After a lost round: back to where it could still be won. */
+  async retry() { if (!this.drill || !this.over) return; this.over = false; await this.drill.rewind(this.chess); await this.#rewound(); }
+
+  /** The winning king lets all its power go, and the wave sweeps the other army off the board. brief: in half the time. */
+  async #finale(winner, brief = false) {
     const king = this.board.king(winner), beaten = this.board.king(winner === 'w' ? 'b' : 'w'), colours = POWER[winner], side = winner === 'w' ? -1 : 1, up = (y) => king.at.clone().setY(TOP + y), won = winner === 'w'; this.app.ui.duel(true); for (const x of this.board.all) x.busy = true;
     const eye = beaten.at.clone().add(new THREE.Vector3(beaten.at.x > 0 ? -1.4 : 1.4, 0.9, 2.3)), line = eye.clone().sub(beaten.at).setY(0), long = line.length(); line.normalize(); // nobody stands between the camera and the beaten king
     const aside = this.board.all.filter((x) => { const d = x.at.clone().sub(beaten.at).setY(0), k = d.dot(line); return x !== beaten && k > 0.2 && k < long + 1 && Math.sqrt(Math.max(0, d.lengthSq() - k * k)) < 1.1; }); for (const x of aside) x.group.visible = false;
-    sound('gong'); beaten.play('kneel', { fade: 0.3 }); this.view.shot({ pos: eye, look: beaten.at.clone().setY(TOP + 0.5), lens: 36, seconds: 0.6 }); await wait(1.2); for (const x of aside) x.group.visible = true;
-    king.turn(side < 0 ? Math.PI : 0, 0.1); king.play('charge'); this.view.shot({ pos: up(0.5).add(new THREE.Vector3(1.3, 0, side * 2.6)), look: up(0.85), lens: 40, roll: 0.1, seconds: 0.25 }); const aura = this.show.aura(king, colours, { wide: 2.6, high: 3.6 }); aura.grow(0.8, 0.8); sound('charge'); this.show.word('menace', up(1.9), { colour: colours[1], seconds: 1 }); const rising = every((dt) => { if (Math.random() < dt * 50) this.fx.rise(king.at, { n: 3, colours, spread: 1 }); this.view.shake(0.03); }); await tween(0.95, (t) => king.power(t, colours[1]));
+    sound('gong'); beaten.play('kneel', { fade: 0.3 }); this.view.shot({ pos: eye, look: beaten.at.clone().setY(TOP + 0.5), lens: 36, seconds: brief ? 0.35 : 0.6 }); await wait(brief ? 0.75 : 1.2); for (const x of aside) x.group.visible = true;
+    king.turn(side < 0 ? Math.PI : 0, 0.1); king.play('charge'); this.view.shot({ pos: up(0.5).add(new THREE.Vector3(1.3, 0, side * 2.6)), look: up(0.85), lens: 40, roll: 0.1, seconds: 0.25 }); const aura = this.show.aura(king, colours, { wide: 2.6, high: 3.6 }); aura.grow(0.8, 0.8); sound('charge'); this.show.word('menace', up(1.9), { colour: colours[1], seconds: 1 }); const rising = every((dt) => { if (Math.random() < dt * 50) this.fx.rise(king.at, { n: 3, colours, spread: 1 }); this.view.shake(0.03); }); await tween(brief ? 0.45 : 0.95, (t) => king.power(t, colours[1]));
     king.play('roar', { fade: 0.04 }); sound('power'); sound('explosion'); this.show.overlay.impact(1); this.show.overlay.flash(0.8); aura.grow(1.1, 0.1); const { pos, look } = this.view.home; this.view.shot({ pos: pos.clone().multiplyScalar(0.92), look: look.clone(), seconds: 0.35 }); await wait(0.12); this.show.blast(king.point(0.5), colours, { size: 1.6, seconds: 0.6 });
-    for (const size of [9, 7]) this.show.wave(up(0.06), { colour: colours[size === 9 ? 0 : 1], size, seconds: 0.95, thin: 0.12 }); const flying = this.board.side(winner === 'w' ? 'b' : 'w').map((x) => wait(x.at.distanceTo(king.at) / 11).then(() => this.#blowAway(x, king.at))); this.view.shake(0.3); await Promise.all(flying); rising(); aura.end(0.6); king.power(0); tune(won ? 'victory' : 'defeat');
-    for (const x of this.board.side(winner)) { x.mood = pick(x.village.cheer); x.idle(); if (won) x.turn(Math.random() * 0.6 - 0.3, 0.3); } if (won) { sound('win'); for (let i = 0; i < 5; i++) wait(i * 0.35).then(() => { const at = new THREE.Vector3((i % 2 ? 1 : -1) * (2 + Math.random()), 3 + Math.random(), -2 + Math.random() * 2); sound('boom', { volume: 0.6 }); this.fx.burst(at, { n: 40, colours: [['#ffd84a', '#ffffff'], ['#4fc3ff', '#ffffff'], ['#ff5a3a', '#ffe9a0']][i % 3], speed: 7, life: 0.9, drag: 2.4, size: 0.1 }); this.show.wave(at, { facing: this.view.pos.clone().sub(at), size: 1.8, colour: '#ffffff' }); }); } this.app.ui.duel(false); await wait(1.5);
+    for (const size of [9, 7]) this.show.wave(up(0.06), { colour: colours[size === 9 ? 0 : 1], size, seconds: 0.95, thin: 0.12 }); const flying = this.board.side(winner === 'w' ? 'b' : 'w').map((x) => wait(x.at.distanceTo(king.at) / 11).then(() => this.#blowAway(x, king.at))); this.view.shake(0.3); await Promise.all(flying); rising(); aura.end(0.6); king.power(0); if (!brief) tune(won ? 'victory' : 'defeat');
+    for (const x of this.board.side(winner)) { x.mood = pick(x.village.cheer); x.idle(); if (won) x.turn(Math.random() * 0.6 - 0.3, 0.3); } if (won) { sound('win'); for (let i = 0; i < (brief ? 2 : 5); i++) wait(i * 0.35).then(() => { const at = new THREE.Vector3((i % 2 ? 1 : -1) * (2 + Math.random()), 3 + Math.random(), -2 + Math.random() * 2); sound('boom', { volume: 0.6 }); this.fx.burst(at, { n: 40, colours: [['#ffd84a', '#ffffff'], ['#4fc3ff', '#ffffff'], ['#ff5a3a', '#ffe9a0']][i % 3], speed: 7, life: 0.9, drag: 2.4, size: 0.1 }); this.show.wave(at, { facing: this.view.pos.clone().sub(at), size: 1.8, colour: '#ffffff' }); }); } this.app.ui.duel(false); await wait(brief ? 0.7 : 1.5);
   }
 
   async #blowAway(a, from) {
@@ -200,14 +224,17 @@ export class Match {
 
   /** Only when asked: light streams from a piece to a good square for it. */
   async hint() {
-    if (!this.mine) return; const fen = this.chess.fen(), move = await askHint(fen); if (!move || !this.mine || fen !== this.chess.fen()) return;
-    this.#let(); sound('hint'); this.board.unmark('hint'); this.board.mark('hint', move.from); this.board.mark('hint', move.to); this.quiet = 0; this.board.stream(move.from, move.to, this.board.actors.get(move.from).piece === 'knight');
+    if (!this.mine) return; const fen = this.chess.fen(), move = await (this.drill ? this.drill.coach(this.chess) : askHint(fen)); if (!move || !this.mine || fen !== this.chess.fen()) return;
+    this.#let(); this.drill?.light(this.chess, this.board); sound('hint'); this.board.unmark('hint'); this.board.mark('hint', move.from); this.board.mark('hint', move.to); this.quiet = 0; this.board.stream(move.from, move.to, this.board.actors.get(move.from).piece === 'knight');
     const a = this.board.actors.get(move.from); a.act('salute'); this.fx.rise(a.at, { n: 10, colours: POWER.w, spread: 0.4 });
   }
 
   async undo() {
-    if (!this.mine || this.chess.history().length < 2) return; this.busy = true; sound('rewind'); this.show.overlay.flash(0.6); this.#let();
-    this.chess.undo(); this.chess.undo(); this.hopeless = 0; for (const a of this.board.all) this.fx.burst(a.point(0.3), { n: 2, speed: 3, colours: POWER[a.side] });
+    if (!this.mine || this.chess.history().length < 2) return; this.busy = true; this.#let(); this.chess.undo(); this.chess.undo(); await this.#rewound();
+  }
+
+  async #rewound() {
+    sound('rewind'); this.show.overlay.flash(0.6); this.hopeless = 0; if (this.drill) this.drill.stray = 0; for (const a of this.board.all) this.fx.burst(a.point(0.3), { n: 2, speed: 3, colours: POWER[a.side] });
     await this.board.setup(this.chess, this.armies, wornGear()); this.#showBalance(); this.#showLast(); this.#next();
   }
 

@@ -5,11 +5,12 @@ import { loadBasics } from './game/assets.js';
 import { Actor } from './game/actor.js';
 import { clock, dropAll, tick } from './game/clock.js';
 import { WorldMap } from './game/map.js';
+import { Drill } from './game/drill.js';
 import { Match } from './game/match.js';
 import { nextStar, opponentElo, store } from './progress.js';
 import { Ui } from './ui/ui.js';
 
-// for development: ?debug&village=orcs&star=2&speed=6&move=beam&end=burst&trick=lock&grand=1
+// for development: ?debug&village=orcs&star=2&speed=6&move=beam&end=burst&trick=lock&grand=1 or ?debug&mission=rook&round=2
 const debug = new URLSearchParams(location.search);
 
 class App {
@@ -25,7 +26,7 @@ class App {
     await loadBasics(); let last = performance.now();
     const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000; last = now; if (this.paused) return; this.step(real); this.#pace(now); };
     requestAnimationFrame(frame); this.resize();
-    if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
+    if (debug.has('debug') && debug.get('mission')) await this.train(debug.get('mission'), +(debug.get('round') ?? 1)); else if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
   }
 
   /** One picture, `real` seconds after the last one. tools/dev/fights.mjs pauses the game and calls this itself. */
@@ -55,17 +56,23 @@ class App {
 
   /** Attacks a village; a game that was left there goes on where it was. */
   attack(id, star = 0) {
-    const old = store.match, go = !star && old?.id === id && old.army === store.army ? old : { id, star: star || nextStar(id), elo: opponentElo(id, star || undefined) };
+    this.screen?.dive?.(); const old = store.match, go = !star && old?.id === id && old.army === store.army ? old : { id, star: star || nextStar(id), elo: opponentElo(id, star || undefined) };
     return this.#show(() => new Match(this, go), (m) => m.begin()).catch(this.#fail);
   }
+
+  /** Starts a round of a side mission: the next one, or the one that is asked for. fen: the same start again. */
+  train(id, round = undefined, fen = null) { return this.#show(() => new Match(this, { drill: new Drill(id, round, fen) }), (m) => m.begin()).catch(this.#fail); }
+
+  /** Back to the map, with the missions laid out over it. */
+  toMissions() { return this.#show(() => new WorldMap(this), (m) => { m.begin(); this.ui.missions(); }).catch(this.#fail); }
 
   #fail = (error) => { console.error(error); this.failed = String(error?.stack ?? error); this.changing = false; };
 
   #listen() {
     const view = this.renderer.domElement, aim = (e) => { this.ray.setFromCamera(new THREE.Vector2(e.clientX / this.width * 2 - 1, 1 - e.clientY / this.height * 2), this.screen.camera); return this.ray.ray; };
     addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true); let finger = null;
-    view.addEventListener('pointerdown', (e) => { if (!this.screen || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); this.down = [e.clientX, e.clientY]; this.moved = false; this.screen.press(aim(e), e.clientX); });
-    view.addEventListener('pointermove', (e) => { if (e.pointerId !== finger || !this.screen) return; if (!this.moved && Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) < 12) return; this.moved = true; this.screen.pull(aim(e), e.clientX); });
+    view.addEventListener('pointerdown', (e) => { if (!this.screen || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); this.down = [e.clientX, e.clientY]; this.moved = false; this.screen.press(aim(e), e.clientX, e.clientY); });
+    view.addEventListener('pointermove', (e) => { if (e.pointerId !== finger || !this.screen) return; if (!this.moved && Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) < 12) return; this.moved = true; this.screen.pull(aim(e), e.clientX, e.clientY); });
     const up = (e) => { if (e.pointerId !== finger) return; finger = null; this.screen?.release(aim(e), e.clientX); }; view.addEventListener('pointerup', up);
     view.addEventListener('pointercancel', (e) => { if (e.pointerId === finger) { finger = null; this.screen?.cancel(); } }); // the system took the finger: nothing was meant
     addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
