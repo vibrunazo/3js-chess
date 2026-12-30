@@ -6,9 +6,9 @@ import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, soundfile as sf
 
-PICK = {'map_a': 'map_s5101', 'map_b': 'map_s5103', 'humans_a': 'humans_s5203', 'humans_b': 'humans_s5202', 'orcs_a': 'orcs_s5301', 'orcs_b': 'orcs_s5303',
-        'undead_a': 'undead_s5403', 'undead_b': 'undead_s5402', 'frost_a': 'frost_s5502', 'frost_b': 'frost_s5501', 'dragons_a': 'dragons_s5603', 'dragons_b': 'dragons_s5601',
-        'victory': 'victory_s5701', 'defeat': 'defeat_s5802'}
+PICK = {'map_a': 'map_s6101', 'map_b': 'map_s6102', 'humans_a': 'humans_s6201', 'humans_b': 'humans_s6204', 'orcs_a': 'orcs_s6302', 'orcs_b': 'orcs_s6304',
+        'undead_a': 'undead_s6403', 'undead_b': 'undead_s6401', 'frost_a': 'frost_s6503', 'frost_b': 'frost_s6501', 'dragons_a': 'dragons_s6604', 'dragons_b': 'dragons_s6602',
+        'victory': 'victory_s6704', 'defeat': 'defeat_s6803'}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'audio', 'music')
 
 def one(item):
