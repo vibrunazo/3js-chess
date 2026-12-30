@@ -23,7 +23,7 @@ export async function battle(S, a, v, to, { grand = false, ...other } = {}) {
   a.look(v.at); v.face(a.at, 0.1); S.shots.side(0.3); if (fight.answer) { await answer(fight.answer)(S, a, v, d, c); await settle(S, a, v); }
   if (grand) { const world = await awaken(S, a, v, c); world(); S.hideWorld(false); S.shots.side(0.2); } else if (fight.trick) { await TRICKS[fight.trick](S, a, v, c, d); await settle(S, a, v); }
   await FINISHERS[fight.move](S, a, v, () => ENDS[fight.end ?? 'burst'](S, v, c), c);
-  a.power(0); a.coat(null); a.body.rotation.set(0, 0, 0); a.body.position.set(0, a.floor, 0); a.body.scale.set(1, 1, 1); a.group.scale.setScalar(1); a.mixer.timeScale = 1; if (a.steed) a.steed.pace = a.steed.air = 0; S.show.lines(0, 0.15); // and back to the board
+  a.power(0); a.coat(null); a.body.rotation.set(0, 0, 0); a.body.position.set(0, a.floor, 0); a.body.scale.set(1, 1, 1); a.group.scale.setScalar(1); a.mixer.timeScale = 1; if (a.steed) a.steed.pace = a.steed.air = 0; S.show.lines(0, 0.15); if (!S.camera.keep) S.shots.side(0.2, 1, -0.3); // and back to the board
   if (a.at.distanceTo(to) > 0.05) { if (a.piece === 'knight') await a.leap(to, { height: 0.5, seconds: 0.3 }); else await blink(S, a, to); S.sound('land'); S.fx.gale(to, { n: 8, size: 0.08, speed: 2 }); }
   a.at.copy(to); clock.tempo = 1; a.disc.visible = true; a.sign.visible = a.constructor.symbols; a.play('proud', { fade: 0.12 }); await a.turn(a.home); await wait(grand ? 0.3 : 0.05); a.busy = false; a.idle();
 }
