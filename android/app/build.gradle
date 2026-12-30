@@ -1,0 +1,47 @@
+apply plugin: 'com.android.application'
+
+// Who signs the app. Android installs an update only if the same key signed it, so keep the key: private/ is not in git.
+// Without private/android/signing.properties (storeFile, storePassword, keyAlias, keyPassword) this PC's debug key signs.
+def signing = new Properties(), signingFile = rootProject.file('../private/android/signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace = "com.vibrunazo.threejschess"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = "com.vibrunazo.threejschess"
+        minSdk = rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode = (findProperty('versionCode') ?: '1').toInteger() // tools/build_apk.mjs sets both
+        versionName = findProperty('versionName') ?: 'dev'
+    }
+    androidResources {
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+    signingConfigs {
+        if (signingFile.exists()) own {
+            storeFile = new File(signingFile.parentFile, signing.storeFile)
+            storePassword = signing.storePassword
+            keyAlias = signing.keyAlias
+            keyPassword = signing.keyPassword
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.findByName('own') ?: signingConfigs.debug
+        }
+        release {
+            minifyEnabled = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig = signingConfigs.findByName('own') ?: signingConfigs.debug
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

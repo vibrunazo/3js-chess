@@ -23,6 +23,7 @@ class App {
   }
 
   async start() {
+    if (globalThis.Capacitor) import('./phone.js').then((m) => m.listen(this)); // in the Android app
     await loadBasics(); let last = performance.now();
     const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000; last = now; if (this.paused) return; this.step(real); if (this.screen) this.#pace(now); };
     requestAnimationFrame(frame); this.resize();

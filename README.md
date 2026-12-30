@@ -50,12 +50,28 @@ npm run dev
 `dist-page/` for hosts that don't serve `.glb` files: it packs the models as text. `npm test` runs the tests, and
 `npm run ladder` lets the engine's strengths play each other.
 
+### As an Android app
+
+[Capacitor](https://capacitorjs.com) packs the game into an app that runs full screen and needs no internet. With a JDK 21 and the
+Android SDK installed (`JAVA_HOME` and `ANDROID_HOME` point to them):
+
+```
+npm run build:apk
+```
+
+The app is then in `android/app/build/outputs/apk/release/`. A path after `--` copies it there: `npm run build:apk -- chess.apk`.
+`npm run build:apk:private` makes one with your own sounds (see below), for your own phone only.
+
+Android installs an update over the old app, and keeps the progress, only if the same key signed both. Put yours in
+`private/android/signing.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) and keep a copy of it somewhere
+safe. Without that file, the debug key of your computer signs the app.
+
 ### Your own sounds
 
 Sounds you may use but not share, for example from a paid service, go in `private/sounds/`. Git ignores that folder. Name them
 like the ones in `public/audio/sfx/`: `beam_1.mp3`, `beam_2.mp3` and so on, with as many takes as you like. The game then
 plays them instead of the free ones, in `npm run dev` and in `npm run build:private`, which writes to `dist-private/`.
-`npm run build` always leaves them out, so its result is safe to put online.
+`npm run build` and `npm run build:apk` always leave them out, so their results are safe to share.
 
 `tools/audio/pack_private.py` turns recordings into such files, as loud as the free sound they replace.
 
@@ -72,6 +88,7 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 | `src/game/missions.js`, `drill.js`, `arena.js` | the side missions: their positions, their rules, and the place where they are fought |
 | `src/ui/` | buttons, sheets and rewards |
 | `src/progress.js` | stars, coins, gear and the hidden rating |
+| `android/`, `capacitor.config.js` | the Android app around the game; `src/phone.js` is what the game does only there |
 | `art/` | the Blender files of every character, island and prop; [its readme](art/README.md) says what they hold |
 | `tools/blender/` | the scripts that build them, and the game's models, from KayKit's parts |
 | `tools/audio/` | scripts that make the sound effects and cut the music |

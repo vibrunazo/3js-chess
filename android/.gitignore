@@ -1,0 +1,21 @@
+# what gets built
+build/
+.gradle/
+.cxx/
+captures/
+*.apk
+*.aab
+*.log
+*.hprof
+
+# this computer's own settings and keys
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+
+# written by Capacitor on every build
+capacitor-cordova-android-plugins/
+app/src/main/assets/
+app/src/main/res/xml/config.xml

@@ -10,6 +10,8 @@
     "build": "vite build",
     "build:private": "vite build --mode private",
     "build:page": "vite build --mode page",
+    "build:apk": "node tools/build_apk.mjs",
+    "build:apk:private": "node tools/build_apk.mjs --private",
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.mjs\"",
     "ladder": "node tools/ladder.mjs"
@@ -19,6 +21,10 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",

@@ -20,7 +20,14 @@ export class Ui {
   #switches(...more) {
     const flip = (icon, key) => { const b = button(icon, 'small', () => b.classList.toggle('off', !toggle(key))); b.classList.toggle('off', !store[key]); return b; };
     this.corner.append(...more, flip('sound', 'sound'), flip('music', 'music'));
-    if (document.fullscreenEnabled) this.corner.append(button('full', 'small', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})));
+    if (document.fullscreenEnabled && !globalThis.Capacitor) this.corner.append(button('full', 'small', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})));
+  }
+
+  /** One step back, for a phone's Back button (see phone.js): closes what lies over the map, or leaves the match. False when there is only the map. */
+  back() {
+    if (this.root.classList.contains('duel') || this.root.querySelector('.found')) return true; // no button works now, so this one doesn't either
+    const sheet = this.root.querySelector('.sheet'), over = sheet?.classList.contains('result'), way = (sheet ?? this.root).querySelector('[data-b="home"]') ?? (over ? sheet.querySelector('[data-b="next"]') : null);
+    if (way) way.click(); else if (sheet && !over) sheet.click(); return !!(way || sheet);
   }
 
   // ---- map ----

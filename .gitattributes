@@ -3,3 +3,5 @@
 *.blend binary
 *.mp3 binary
 *.jpg binary
+*.jar binary
+*.bat text eol=crlf
