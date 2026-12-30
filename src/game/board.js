@@ -10,10 +10,13 @@ export const TOP = 0.2; // height of the squares above the island
 const FILES = 'abcdefgh';
 
 export const spot = (square) => new THREE.Vector3(FILES.indexOf(square[0]) - 3.5, TOP, 4.5 - +square[1]);
+const RIM = 0.5; // a finger on the frame means the square beside it
 const nameAt = (x, z) => (Math.abs(x) < 4 && Math.abs(z) < 4 ? FILES[Math.floor(x + 4)] + (8 - Math.floor(z + 4)) : null);
 
 const flat = (geometry) => geometry.rotateX(-Math.PI / 2);
 const paint = (colour, opacity) => new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+/** Paint that only shows where something stands in front of it. */
+const through = (colour, opacity) => new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth });
 
 export class Board {
   constructor(scene, village) {
@@ -51,12 +54,16 @@ export class Board {
       aim: [join(ring(0.7, 0.07), ...[0, 1, 2, 3].map((i) => flat(new THREE.CircleGeometry(0.11, 3)).translate(0, 0, 0.44).rotateY(i * Math.PI / 2))), paint('#ff2d2d', 0.95)],
       gate: [join(ring(0.7, 0.1), ring(0.5, 0.05), ring(0.34, 0.05)), paint('#ffd84a', 0.95)],
     };
+    // the same marks seen through whoever stands in front of them, on an ink edge: [edge, its paint, the mark's paint]
+    const edge = through('#130f1c', 0.8); this.ghosts = { move: [join(ring(0.36, 0.19), flat(new THREE.CircleGeometry(0.18, 4))), edge, through('#58d3ff', 1)], take: [ring(0.72, 0.25), edge, through('#ff2d2d', 1)], hint: [join(ring(0.72, 0.2), ring(0.46, 0.14)), edge, through('#ffd84a', 1)] };
   }
 
   mark(kind, square) {
     const [geometry, material] = this.shapes[kind], m = new THREE.Mesh(geometry, material);
     m.position.copy(spot(square)); m.position.y += kind === 'last' ? 0.004 : kind === 'flee' || kind === 'later' ? 0.007 : kind === 'move' || kind === 'take' ? 0.02 : 0.01;
-    m.userData = { kind, square, born: clock.now }; m.renderOrder = 1; this.marks.add(m); return m;
+    m.userData = { kind, square, born: clock.now }; m.renderOrder = 1; this.marks.add(m);
+    if (this.ghosts[kind] && this.actors.has(square[0] + (square[1] - 1))) { const [edge, ink, colour] = this.ghosts[kind]; [[edge, ink], [geometry, colour]].forEach(([g, paint], i) => { const ghost = new THREE.Mesh(g, paint); ghost.renderOrder = 2 + i; m.add(ghost); }); } // the piece on the square before it hides it
+    return m;
   }
 
   unmark(...kinds) { for (const m of [...this.marks.children]) if (!kinds.length || kinds.includes(m.userData.kind)) m.removeFromParent(); }
@@ -126,15 +133,25 @@ export class Board {
     tween(2.6, (t) => arrows.forEach((m, i) => { const k = (i / n + t * 2.2) % 1; m.position.lerpVectors(a, b, k); m.position.y += 0.06 + (leap ? 3.2 * k * (1 - k) : 0); m.rotation.set(leap ? Math.atan2(3.2 * (1 - 2 * k), a.distanceTo(b)) : 0, way, 0); m.material.opacity = Math.min(1, 5 * k, 5 * (1 - k)) * Math.min(1, (1 - t) * 6); m.scale.setScalar(1.1); }), ease.linear).then(() => arrows.forEach((m) => m.removeFromParent()));
   }
 
-  /** What a ray points at: { square: on the floor, actor: the character it hits first }. */
+  /** What a ray points at: { square: on the floor, floor: the point there, actors: the characters it goes through, nearest first, actor: the nearest }. */
   aim(ray) {
-    const floor = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), new THREE.Vector3());
-    let actor = null, near = Infinity; const box = new THREE.Box3(), hit = new THREE.Vector3();
+    const floor = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), new THREE.Vector3()), box = new THREE.Box3(), hit = new THREE.Vector3(), hits = [];
     for (const a of this.actors.values()) {
       box.min.set(a.at.x - 0.27, a.at.y, a.at.z - 0.27); box.max.set(a.at.x + 0.27, a.at.y + a.height, a.at.z + 0.27);
-      if (ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < near) { near = hit.distanceTo(ray.origin); actor = a; }
+      if (ray.intersectBox(box, hit)) hits.push([hit.distanceTo(ray.origin), a]);
     }
-    return { square: floor && nameAt(floor.x, floor.z), floor, actor };
+    const actors = hits.sort((p, q) => p[0] - q[0]).map(([, a]) => a); return { square: floor && nameAt(floor.x, floor.z), floor, actors, actor: actors[0] ?? null };
+  }
+
+  /** Which of the squares in `goals` (a Set) somebody means who has chosen a piece and points there; null for none of them.
+   *  Characters are taller than a square is deep, so they often stand in front of one. The chosen piece, and an enemy that
+   *  is out of reach, let the finger through. One that could be meant itself only does so on the mark that shows through it.
+   *  dropping: the piece is dragged there, so nobody means another one of their own. */
+  goal({ floor, actors }, chosen, goals, dropping = false) {
+    if (!floor) return null; const inside = (v) => (Math.abs(v) < 4 + RIM ? THREE.MathUtils.clamp(v, -3.99, 3.99) : v), square = nameAt(inside(floor.x), inside(floor.z));
+    const rival = actors.find((a) => a !== chosen && (a.side === chosen.side ? !dropping : goals.has(a.square)));
+    if (goals.has(square) && (!rival || rival.square === square || floor.distanceTo(spot(square)) < 0.36)) return square;
+    return rival && goals.has(rival.square) ? rival.square : null;
   }
 
   dispose() { this.group.removeFromParent(); }
