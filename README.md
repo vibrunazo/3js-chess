@@ -39,6 +39,15 @@ npm run dev
 `npm run build` writes a plain website to `dist/`, which any web server can host. `npm test` runs the tests, and
 `npm run ladder` lets the engine's strengths play each other.
 
+### Your own sounds
+
+Sounds you may use but not share, for example from a paid service, go in `private/sounds/`. Git ignores that folder. Name them
+like the ones in `public/audio/sfx/`: `chicken_1.mp3`, `chicken_2.mp3` and so on, with as many takes as you like. The game then
+plays them instead of the free ones, in `npm run dev` and in `npm run build:private`, which writes to `dist-private/`.
+`npm run build` always leaves them out, so its result is safe to put online.
+
+`tools/audio/pack_private.py` turns recordings into such files, as loud as the free sound they replace.
+
 ## How it is made
 
 | | |

@@ -12,12 +12,14 @@ const SFX = {
 const TUNES = { map: ['map_a', 'map_b'], humans: ['humans_a', 'humans_b'], orcs: ['orcs_a', 'orcs_b'], undead: ['undead_a', 'undead_b'], frost: ['frost_a', 'frost_b'], dragons: ['dragons_a', 'dragons_b'], victory: ['victory'], defeat: ['defeat'] };
 const FADE = 2.2, MUSIC_VOLUME = 0.38;
 
-const base = import.meta.env.BASE_URL + 'audio/';
+const root = import.meta.env.BASE_URL, base = root + 'audio/';
+/** Every take of a sound: the player's own from private/sounds/ if there are any (see vite.config.js), else the free ones. */
+const takes = (name) => PRIVATE_SOUNDS[name]?.map((f) => `${root}private/sounds/${f}`) ?? Array.from({ length: SFX[name][0] }, (_, i) => `${base}sfx/${name}_${i + 1}.mp3`);
 let ctx = null, effects, music, playing = null, wanted = null;
 const buffers = new Map(), last = new Map();
 
 const fetchSound = (file) => {
-  if (!buffers.has(file)) buffers.set(file, fetch(`${base}sfx/${file}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null));
+  if (!buffers.has(file)) buffers.set(file, fetch(file).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null));
   return buffers.get(file);
 };
 
@@ -25,7 +27,7 @@ const fetchSound = (file) => {
 export function unlock() {
   if (!ctx) {
     ctx = new AudioContext(); effects = ctx.createGain(); music = ctx.createGain(); effects.connect(ctx.destination); music.connect(ctx.destination);
-    apply(); for (const [name, [takes]] of Object.entries(SFX)) for (let i = 1; i <= takes; i++) fetchSound(`${name}_${i}`);
+    apply(); for (const name in SFX) takes(name).forEach(fetchSound);
   }
   if (ctx.state !== 'running') ctx.resume();
   if (wanted && playing?.name !== wanted) tune(wanted);
@@ -38,8 +40,8 @@ export function sound(name, { volume = 1, rate = 1 } = {}) {
   if (!SFX[name]) { console.warn(`no sound called ${name}`); return; }
   if (!ctx || !store.sound || ctx.currentTime - (last.get(name) ?? -1) < 0.045) return;
   last.set(name, ctx.currentTime);
-  const [takes, loud] = SFX[name];
-  fetchSound(`${name}_${1 + Math.floor(Math.random() * takes)}`).then((buffer) => {
+  const loud = SFX[name][1], files = takes(name);
+  fetchSound(files[Math.floor(Math.random() * files.length)]).then((buffer) => {
     if (!buffer) return;
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; s.playbackRate.value = rate * (0.96 + Math.random() * 0.08); g.gain.value = loud * volume; s.connect(g).connect(effects); s.start();
   });
