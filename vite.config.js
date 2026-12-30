@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
 // Sounds that may not be shared live in private/sounds/ (not in git), named like the free ones in public/audio/sfx/:
@@ -10,13 +10,22 @@ const own = () => {
   return takes;
 };
 
+// Some hosts serve only common file types, and no .glb. `npm run build:page` packs each model as text in a .json file,
+// which src/game/assets.js unpacks, and writes to dist-page/. Everything else is as in `npm run build`.
+const asText = (dir) => {
+  for (const f of readdirSync(dir).filter((f) => f.endsWith('.glb'))) {
+    writeFileSync(`${dir}/${f.replace('.glb', '.json')}`, JSON.stringify({ glb: readFileSync(`${dir}/${f}`, 'base64') })); rmSync(`${dir}/${f}`);
+  }
+};
+
 export default defineConfig(({ command, mode }) => {
-  const mine = command === 'serve' || mode === 'private', dir = mode === 'private' ? 'dist-private' : 'dist';
+  const mine = command === 'serve' || mode === 'private', page = mode === 'page', dir = mode === 'private' ? 'dist-private' : page ? 'dist-page' : 'dist';
   return {
     base: './', // works from any folder, also from GitHub Pages
     worker: { format: 'es' },
-    define: { PRIVATE_SOUNDS: JSON.stringify(mine ? own() : {}) },
+    define: { PRIVATE_SOUNDS: JSON.stringify(mine ? own() : {}), MODELS_AS_TEXT: page },
     build: { outDir: dir, target: 'es2022', chunkSizeWarningLimit: 1500 },
-    plugins: [{ name: 'private-sounds', apply: 'build', closeBundle() { if (mine && existsSync(PRIVATE)) cpSync(PRIVATE, `${dir}/${PRIVATE}`, { recursive: true }); } }],
+    plugins: [{ name: 'private-sounds', apply: 'build', closeBundle() { if (mine && existsSync(PRIVATE)) cpSync(PRIVATE, `${dir}/${PRIVATE}`, { recursive: true }); } },
+      { name: 'models-as-text', apply: 'build', closeBundle() { if (page) asText(`${dir}/models`); } }],
   };
 });

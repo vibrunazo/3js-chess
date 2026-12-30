@@ -36,7 +36,8 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes a plain website to `dist/`, which any web server can host. `npm test` runs the tests, and
+`npm run build` writes a plain website to `dist/`, which any web server can host. `npm run build:page` writes one to
+`dist-page/` for hosts that don't serve `.glb` files: it packs the models as text. `npm test` runs the tests, and
 `npm run ladder` lets the engine's strengths play each other.
 
 ### Your own sounds

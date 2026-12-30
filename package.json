@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:private": "vite build --mode private",
+    "build:page": "vite build --mode page",
     "preview": "vite preview",
     "test": "node --test tests/",
     "ladder": "node tools/ladder.mjs"

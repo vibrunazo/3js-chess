@@ -10,10 +10,12 @@ export const TEAM_COLOURS = { w: '#2f7fe0', b: '#e0413a' };
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
-const load = (name) => {
-  if (!cache.has(name)) cache.set(name, loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`));
-  return cache.get(name);
+const fetchModel = async (name) => {
+  const file = `${import.meta.env.BASE_URL}models/${name}`; if (!MODELS_AS_TEXT) return loader.loadAsync(`${file}.glb`);
+  const { glb } = await (await fetch(`${file}.json`)).json(); // see vite.config.js
+  return loader.parseAsync(Uint8Array.from(atob(glb), (c) => c.charCodeAt(0)).buffer, '');
 };
+const load = (name) => { if (!cache.has(name)) cache.set(name, fetchModel(name)); return cache.get(name); };
 
 const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
 const team = {};
