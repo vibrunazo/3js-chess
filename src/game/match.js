@@ -49,8 +49,8 @@ export class Match {
   }
 
   resize(w, h) {
-    const bar = THREE.MathUtils.clamp(0.1 * Math.min(w, h), 46, 80) + (h > w ? 100 : 36); // in a mission everything happens on the far rows: they stay clear of the bar at the top
-    this.view.resize(w, h, this.drill ? 1 - 2 * bar / h : w > h ? 0.84 : 0.8);
+    const bar = THREE.MathUtils.clamp(0.1 * Math.min(w, h), 46, 80) + (h > w ? 100 : 36); // in a mission everything happens on the far rows: they stay clear of the bar at the top (on a phone on its side it hangs at the left)
+    this.view.resize(w, h, w > h && (!this.drill || h <= 480) ? 0.84 : this.drill ? 1 - 2 * bar / h : 0.8);
   }
 
   update(dt) {

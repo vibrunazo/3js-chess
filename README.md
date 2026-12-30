@@ -9,7 +9,7 @@ browser, on computers, tablets and phones.
 | | |
 |---|---|
 | ![The king faces the undead on the map](docs/map.jpg) | ![A game against the orcs](docs/board.jpg) |
-| ![A pawn with spiky hair knocks a dragon into the air](docs/fight.jpg) | |
+| ![A pawn with spiky hair knocks a dragon into the air](docs/fight.jpg) | ![A side mission: a rook and a king corner the enemy king](docs/missions.jpg) |
 
 ## The game
 

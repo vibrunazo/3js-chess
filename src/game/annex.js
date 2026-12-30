@@ -26,7 +26,7 @@ function belt() {
 export const annex = {
   /** A pawn of the player's army practises on a straw man. */
   async build(group, map) {
-    group.add(islet(2.5)); sign = belt(); sign.position.set(-1.45, 0.95, 1.4); group.add(sign);
+    group.add(islet(2.5)); sign = belt(); sign.position.set(-1.15, 0.95, 1.4); group.add(sign);
     await loadArmy(store.army, ['pawn']); pupil = await Actor.make(store.army, 'pawn', 'w'); pupil.disc.visible = pupil.sign.visible = false; pupil.group.scale.setScalar(1.5); pupil.group.position.set(-0.3, 0.02, 0.45); pupil.home = pupil.group.rotation.y = 1.9; group.add(pupil.group); map.actors.push(pupil); next = clock.now + 1;
   },
   tap(app) { sound('gong', { volume: 0.7 }); pupil?.act('salute'); app.ui.missions(); },
