@@ -14,7 +14,8 @@ browser, on computers, tablets and phones.
 ## The game
 
 - **Five villages:** humans, orcs and goblins, undead, the ice village, and the dragons' volcano. Each has its own six
-  characters, board, music, way of walking and way of fighting.
+  characters, board, music, way of walking and way of fighting. The map shows all of them at once: crossed swords where you
+  can attack, a lock where you can't yet.
 - **Opponents that start out hopeless and slowly get better.** Every village has three stars, and each star is a
   stronger opponent. The first one mostly moves at random; the last one takes some beating.
 - **Beat a village and you can play as its army.** You start as the humans.
@@ -59,7 +60,7 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 | | |
 |---|---|
 | `src/engine/` | the opponent: [p4wn](https://github.com/douglasbagnall/p4wn) with a layer that makes it play badly on purpose, in a worker |
-| `src/game/` | the map, the match, the battles; `villages.js` holds every village as data |
+| `src/game/` | the map (`atlas.js` lays it out), the match, the battles; `villages.js` holds every village as data |
 | `src/game/heroes/` | turns the characters into anime fighters when they load: new builds, faces, hair, capes and weapons |
 | `src/game/anime.js`, `toon.js` | the drawn look: ink outlines, flat shading, auras, beams, speed lines, sound words |
 | `src/ui/` | buttons, sheets and rewards |
@@ -83,7 +84,9 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
    `/tools/dev/lineup.html` shows them side by side.
 5. Add its tunes to `public/audio/music/` and to the list in `src/audio.js`.
 
-`npm test` checks that nothing is missing.
+`npm test` checks that nothing is missing. The map finds room for the new island by itself (`src/game/atlas.js`); once there are
+too many for the screen, it scrolls. `src/game/annex.js` is for things that aren't villages: what it describes gets a small
+islet of its own beside the first one.
 
 ## Licence
 

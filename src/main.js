@@ -52,7 +52,7 @@ class App {
 
   /** Attacks a village; a game that was left there goes on where it was. */
   attack(id, star = 0) {
-    const old = store.match, go = !star && old?.id === id && old.army === store.army ? old : { id, star: star || nextStar(id), elo: opponentElo(id, star || undefined) };
+    this.screen?.dive?.(); const old = store.match, go = !star && old?.id === id && old.army === store.army ? old : { id, star: star || nextStar(id), elo: opponentElo(id, star || undefined) };
     return this.#show(() => new Match(this, go), (m) => m.begin()).catch(this.#fail);
   }
 
@@ -61,8 +61,8 @@ class App {
   #listen() {
     const view = this.renderer.domElement, aim = (e) => { this.ray.setFromCamera(new THREE.Vector2(e.clientX / this.width * 2 - 1, 1 - e.clientY / this.height * 2), this.screen.camera); return this.ray.ray; };
     addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true); let finger = null;
-    view.addEventListener('pointerdown', (e) => { if (!this.screen || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); this.down = [e.clientX, e.clientY]; this.moved = false; this.screen.press(aim(e), e.clientX); });
-    view.addEventListener('pointermove', (e) => { if (e.pointerId !== finger || !this.screen) return; if (!this.moved && Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) < 12) return; this.moved = true; this.screen.pull(aim(e), e.clientX); });
+    view.addEventListener('pointerdown', (e) => { if (!this.screen || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); this.down = [e.clientX, e.clientY]; this.moved = false; this.screen.press(aim(e), e.clientX, e.clientY); });
+    view.addEventListener('pointermove', (e) => { if (e.pointerId !== finger || !this.screen) return; if (!this.moved && Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) < 12) return; this.moved = true; this.screen.pull(aim(e), e.clientX, e.clientY); });
     const up = (e) => { if (e.pointerId !== finger) return; finger = null; this.screen?.release(aim(e), e.clientX); }; view.addEventListener('pointerup', up);
     view.addEventListener('pointercancel', (e) => { if (e.pointerId === finger) { finger = null; this.screen?.cancel(); } }); // the system took the finger: nothing was meant
     addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());

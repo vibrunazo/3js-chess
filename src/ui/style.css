@@ -24,6 +24,8 @@ img:not([src]) { visibility: hidden; }
 .corner { position: absolute; top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 12px; }
 .left { left: calc(16px + env(safe-area-inset-left)); } .right { right: calc(18px + env(safe-area-inset-right)); }
 .bottom { position: absolute; inset: auto 0 calc(24px + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: clamp(20px, 6vmin, 60px); }
+/* on a wide screen the map keeps its buttons at the side, so that the islands get the whole height */
+@media (orientation: landscape) { .map .bottom { inset: auto calc(14px + clamp(22px, 6.3vmin, 50px) + env(safe-area-inset-right)) calc(10px + clamp(22px, 6.3vmin, 50px) + env(safe-area-inset-bottom)) auto; flex-direction: column; gap: clamp(12px, 3vmin, 30px); } .map .go { order: 1; margin-top: clamp(6px, 3vmin, 34px); } }
 /* the attack button is an explosion */
 #ui .go:not(.row) { background: none !important; border: 0 !important; box-shadow: none; animation: beat .9s infinite ease-in-out; } .go:not(.row) > svg { position: relative; z-index: 1; filter: drop-shadow(4px 4px 0 #130f1c80); }
 .go:not(.row)::before, .go:not(.row)::after { content: ''; position: absolute; inset: -30%; background: var(--ink); clip-path: polygon(50% 0, 57% 27%, 78% 6%, 72% 32%, 98% 26%, 76% 46%, 100% 60%, 73% 60%, 84% 88%, 60% 70%, 52% 100%, 43% 71%, 20% 92%, 27% 62%, 0 64%, 25% 47%, 3% 24%, 30% 32%, 24% 5%, 43% 27%); } .go:not(.row)::after { inset: -21%; background: radial-gradient(#fff2a8 12%, #ffc52e 34%, #f0402a 58%, #b5121d); animation: flare .45s infinite steps(2); }

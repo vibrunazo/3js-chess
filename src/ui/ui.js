@@ -34,6 +34,13 @@ export class Ui {
     bar.append(army, go, chest); this.root.append(bar); Object.assign(this.parts, { go, army, chest }); this.#meter(chest);
   }
 
+  /** How much of the window the map's buttons cover, from each edge, in pixels. */
+  room() {
+    const edge = 6, bar = this.root.querySelector('.bottom')?.getBoundingClientRect(), top = this.corner?.getBoundingClientRect(), w = innerWidth, h = innerHeight, upright = h > w;
+    if (!bar || !this.root.classList.contains('map')) return upright ? { top: 56, right: edge, bottom: 150, left: edge } : { top: edge, right: 130, bottom: edge, left: edge };
+    const flare = 0.2 * Math.min(bar.width, bar.height); return upright ? { top: top.bottom, right: edge, bottom: h - bar.top + flare, left: edge } : { top: edge, right: w - bar.left + flare, bottom: edge, left: edge };
+  }
+
   play(village) { this.target = village; this.parts.go?.classList.toggle('hidden', !village); }
 
   #meter(where) { const m = where.querySelector('.meter i'); m.style.width = `${Math.min(100, store.coins / chestPrice() * 100)}%`; where.classList.toggle('ready', canOpenChest()); }
