@@ -24,7 +24,7 @@ class App {
 
   async start() {
     await loadBasics(); let last = performance.now();
-    const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000; last = now; if (this.paused) return; this.step(real); this.#pace(now); };
+    const frame = (now) => { requestAnimationFrame(frame); const real = (now - last) / 1000; last = now; if (this.paused) return; this.step(real); if (this.screen) this.#pace(now); };
     requestAnimationFrame(frame); this.resize();
     if (debug.has('debug') && debug.get('mission')) await this.train(debug.get('mission'), +(debug.get('round') ?? 1)); else if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
   }
