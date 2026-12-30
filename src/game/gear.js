@@ -40,8 +40,10 @@ const MAKE = {
   skull(f) { f.ball([0, -0.16, -0.04], [0.56, 0.48, 0.58], '#efe8d6', 'x', { detail: 2 }); f.box([0, -0.3, 0.42], [0.62, 0.2, 0.22], '#efe8d6', 'x'); f.both((f) => { f.ball([0.22, -0.14, 0.48], [0.13, 0.12, 0.08], '#17111f', 'x'); f.ball([0.22, -0.14, 0.54], [0.05, 0.05, 0.03], 'GLOW#ff3b2f', 'x'); f.spike([0.44, 0.0, 0], [0.98, 0.42, 0.1], 0.13, '#cfc4a8', 'x', { bend: [0.05, -0.16, 0] }); }); for (const x of [-0.18, -0.06, 0.06, 0.18]) f.box([x, -0.44, 0.48], [0.08, 0.12, 0.08], '#efe8d6', 'x'); },
   /** a small moon and stars that circle the head */
   orbit(f) { f.ring([0, -0.1, 0], 0.8, 0.02, 'GLOW#8fe6ff', 'x', { turn: [72, 14, 0], around: 32, sides: 4 }); f.ring([0, -0.1, 0], 0.72, 0.02, 'GLOW#ff7ad0', 'x', { turn: [104, -18, 0], around: 32, sides: 4 }); for (const [x, y, z, r, c] of [[0.78, 0.05, 0.2, 0.13, 'GLOW#8fe6ff'], [-0.62, 0.05, 0.4, 0.1, 'GLOW#ff7ad0'], [-0.1, -0.2, -0.78, 0.12, HOT]]) f.ball([x, y, z], r, c, 'x'); },
+  /** the crown of a beaten king, for whoever gave checkmate; no chest has one */
+  crown(f) { f.ring([0, -0.16, 0], 0.4, 0.075, '#ffc52e', 'x', { turn: [90, 0, 0], around: 20 }); turnAll(8, (a, i) => { const c = Math.cos(a + Math.PI / 2), s = Math.sin(a + Math.PI / 2); f.spike([c * 0.4, -0.12, s * 0.4], [c * 0.53, i ? 0.28 : 0.48, s * 0.53], 0.115, '#ffc52e', 'x', { sides: 4 }); f.ball([c * 0.46, -0.15, s * 0.46], 0.055, i % 2 ? 'GLOW#ff3b5c' : 'GLOW#58d3ff', 'x', { detail: 0 }); }); },
 };
-export const GEAR = Object.keys(MAKE);
+export const GEAR = Object.keys(MAKE).filter((name) => name !== 'crown');
 /** What hangs on the back rather than on the head, for its picture. */
 export const ON_BACK = new Set(['wings', 'blades', 'dragon', 'cloak']);
 

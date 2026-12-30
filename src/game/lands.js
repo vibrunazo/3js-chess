@@ -1,6 +1,7 @@
 // What an island loses and gains when it is loaded: the winter village came with a gingerbread house, candy canes and
 // presents, and gets a fortress of ice instead. The model files stay as they are.
 import * as THREE from 'three';
+import { ducking } from './scenery.js';
 import { toon } from './toon.js';
 
 const near = (x, z, r) => (p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r;
@@ -22,7 +23,7 @@ function sweet({ at, size, count, colour }) {
 }
 
 function spires() {
-  const group = new THREE.Group(), shape = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0), ice = ['#8fd8f5', '#c9f1ff', '#4f9fdc'].map((color) => toon({ vertexColors: false, color, rim: '#ffffff', shine: 0.5 }));
+  const group = new THREE.Group(), shape = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0), ice = ['#8fd8f5', '#c9f1ff', '#4f9fdc'].map((color) => ducking(toon({ vertexColors: false, color, rim: '#ffffff', shine: 0.5 })));
   for (const [k, [x, z, r]] of SPOTS.frost.entries()) for (let i = 0, n = k ? 5 : 9; i < n; i++) {
     const m = new THREE.Mesh(shape, ice[(i + k) % 3]), a = i / (n - 1) * 6.28 + k, out = i ? r * 0.62 : 0, high = r * (i ? 1.0 + 0.55 * ((i * 7 + k) % 4) / 3 : k ? 2.0 : 2.9); m.position.set(x + Math.cos(a) * out, -0.05, z + Math.sin(a) * out); m.scale.set(r * (i ? 0.24 : 0.34), high, r * (i ? 0.24 : 0.34)); m.rotation.set(Math.sin(a) * 0.38 * (i ? 1 : 0), a, -Math.cos(a) * 0.38 * (i ? 1 : 0), 'XZY'); m.castShadow = m.receiveShadow = true; group.add(m);
   }

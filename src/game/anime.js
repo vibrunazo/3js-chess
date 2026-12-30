@@ -168,12 +168,12 @@ export class Show {
     const ready = tween(seconds, (t) => { k = t; }, ease.out); return { group, ready, end: () => { stop(); for (const m of shells) { m.geometry.dispose(); m.material.dispose(); } this.#drop(group); } };
   }
 
-  /** A stream of power from a point along dir, `far` long. Resolves when it has faded. */
-  async beam(from, dir, colours, { far = 9, wide = 0.34, seconds = 0.9, onReach } = {}) {
+  /** A stream of power from a point along dir, `far` long (a number, or a function when that changes). Resolves when it has faded. */
+  async beam(from, dir, colours, { far = 9, wide = 0.34, seconds = 0.9, quick = 4, onReach } = {}) {
     const [a, b, c] = colours, group = this.#add(new THREE.Group(), 5), u = { t: { value: 0 }, life: { value: 1 } }, tube = (r, core, x, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, 1, 18, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ ...beamShader(core), uniforms: { ...u, a: { value: C(x) }, b: { value: C(y) } } })); m.renderOrder = core ? 6 : 7; m.frustumCulled = false; group.add(m); return m; };
     const inner = tube(0.72, true, a, b), outer = tube(1, false, b, c), tip = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), new THREE.MeshBasicMaterial({ color: a })), mouth = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25, 2), tip.material); tip.renderOrder = mouth.renderOrder = 6; group.add(tip, mouth); group.position.copy(from); group.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
     const stop = every((dt) => { u.t.value += dt; }); let reached = false; this.glow(from, b, 8, seconds + 0.3);
-    await tween(seconds, (t) => { const long = far * Math.min(1, t * 4), fat = wide * (t < 0.8 ? 1 + 0.08 * Math.sin(t * 90) : (1 - t) / 0.2) + 0.001; for (const m of [inner, outer]) m.scale.set(fat, long, fat); tip.position.y = long; tip.scale.setScalar(fat); mouth.scale.setScalar(fat); if (!reached && long >= far * 0.35) { reached = true; onReach?.(); } this.camera.shake(0.05); }, ease.linear);
+    await tween(seconds, (t) => { const reach = typeof far === 'function' ? far() : far, long = reach * Math.min(1, t * quick), fat = wide * (t < 0.8 ? 1 + 0.08 * Math.sin(t * 90) : (1 - t) / 0.2) + 0.001; for (const m of [inner, outer]) m.scale.set(fat, long, fat); tip.position.y = long; tip.scale.setScalar(fat); mouth.scale.setScalar(fat); if (!reached && long >= reach * 0.35) { reached = true; onReach?.(); } this.camera.shake(0.05); }, ease.linear);
     stop(); for (const m of [inner, outer, tip, mouth]) { m.geometry.dispose(); m.material.dispose(); } this.#drop(group);
   }
 

@@ -155,7 +155,7 @@ export class Actor {
   /** Puts a prize on (see gear.js); null takes it off. */
   async wear(gear) {
     this.gear?.removeFromParent(); this.gear = null; this.wears = gear; if (!gear) return;
-    const head = this.model.getObjectByName('head'), top = await headTop(this.village.id, this.piece); this.gear = prop(`gear_${gear}`); this.gear.scale.setScalar(0.82); this.gear.position.y = top - 0.12; head.add(this.gear);
+    const head = this.model.getObjectByName('head'), top = await headTop(this.village.id, this.piece); this.gear = prop(`gear_${gear}`); this.gear.scale.setScalar(0.82); this.gear.position.y = top - 0.12 + (gear === 'crown' && /king|queen/.test(this.piece) ? 0.4 : 0); head.add(this.gear); // a second crown goes on top of the first
   }
 
   dispose() { this.gone = true; this.mixer.stopAllAction(); this.group.removeFromParent(); }

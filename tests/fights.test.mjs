@@ -11,12 +11,13 @@ const { answer, ENDS, fightOf, FINISHERS, GOOD_ENDS, TRICKS } = await vite.ssrLo
 
 const all = VILLAGES.flatMap((village) => Object.values(PIECES).map((piece) => ({ village, piece, name: `${village.id}_${piece}` }))), victims = all.filter((v) => v.piece !== 'king');
 const fights = all.flatMap((a) => victims.map((v) => ({ a, v, name: `${a.name} takes ${v.name}`, ...fightOf(a, v) })));
+const kings = all.filter((v) => v.piece === 'king'), mates = all.flatMap((a) => kings.map((v) => ({ a, v, name: `${a.name} mates ${v.name}`, ...fightOf(a, v) })));
 const differ = (list, key, what) => { const seen = new Map(); for (const f of list) { const k = key(f); assert.ok(!seen.has(k), `${what}: ${seen.get(k)} and ${f.name} share ${k}`); seen.set(k, f.name); } };
 const groups = (key) => { const by = new Map(); for (const f of fights) by.set(key(f), [...(by.get(key(f)) ?? []), f]); return [...by.values()]; };
 
 test('all parts of all fights exist', () => {
-  for (const f of fights) {
-    assert.equal(typeof answer(f.answer), 'function', f.name); assert.equal(typeof TRICKS[f.trick], 'function', `${f.name}: ${f.trick}`); assert.equal(typeof FINISHERS[f.move], 'function', `${f.name}: ${f.move}`);
+  for (const f of [...fights, ...mates]) {
+    assert.equal(typeof answer(f.answer), 'function', f.name); if (f.v.piece === 'king') assert.equal(f.trick, null); else assert.equal(typeof TRICKS[f.trick], 'function', `${f.name}: ${f.trick}`); assert.equal(typeof FINISHERS[f.move], 'function', `${f.name}: ${f.move}`);
     if (GOOD_ENDS[f.move].length) assert.equal(typeof ENDS[f.end], 'function', `${f.name}: ${f.end}`); else assert.equal(f.end, null);
   }
   for (const a of all) assert.ok(a.village.powers[a.piece] in KI, a.name); for (const list of Object.values(GOOD_ENDS)) for (const end of list) assert.ok(end in ENDS, end);
@@ -35,7 +36,12 @@ test('a fighter meets every village with another trick, and every village has it
 });
 
 test('every part that was made is seen in some fight', () => {
-  const seen = (key) => new Set(fights.map((f) => f[key])); for (const [key, parts] of [['trick', TRICKS], ['move', FINISHERS], ['end', ENDS]]) for (const name of Object.keys(parts)) assert.ok(seen(key).has(name), `${key} ${name}`);
+  const seen = (key) => new Set([...fights, ...mates].map((f) => f[key])); for (const [key, parts] of [['trick', TRICKS], ['move', FINISHERS], ['end', ENDS]]) for (const name of Object.keys(parts)) assert.ok(seen(key).has(name), `${key} ${name}`);
+});
+
+test('how a king is beaten depends on the piece that gives checkmate, and no two checkmates are the same', () => {
+  const by = (piece) => new Set(mates.filter((f) => f.a.piece === piece).map((f) => f.move)), scenes = Object.values(PIECES).map((piece) => [...by(piece)]); for (const list of scenes) assert.equal(list.length, 1); assert.equal(new Set(scenes.flat()).size, scenes.length);
+  for (const f of fights) assert.ok(!scenes.flat().includes(f.move), `${f.name} uses a scene that belongs to checkmate`); for (const v of kings) differ(mates.filter((f) => f.v === v), (f) => `${f.move} + ${f.end}`, `how ${v.name} is beaten`);
 });
 
 test('fights ask only for sounds that exist', () => {

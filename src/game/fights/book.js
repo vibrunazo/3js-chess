@@ -5,18 +5,25 @@
 //   move     the finishing move, by the piece the victim is                                            (MOVE_OF, moves.js...)
 //   end      how the victim leaves                                                                     (endOf, ends.js)
 //
+// A king is only ever beaten by checkmate. It has an answer too, but then the piece that made the last move finishes it with
+// a scene that belongs to that kind of piece                                                           (MATE_OF, mates.js)
+//
 // So no two pairs see the same fight. Two more rules keep them apart, and tests/fights.test.mjs checks them:
 // within one army nobody shares a finishing move, and whoever takes a given piece does it with a move of its own.
 import { ANSWERS } from './answers.js';
 import { BULK, BULK_ENDINGS } from './bulk.js';
 import { ENDS } from './ends.js';
+import { MATE_ENDINGS, MATES } from './mates.js';
 import { ENDINGS, MOVES } from './moves.js';
 import { RIDES, RIDE_ENDINGS } from './rides.js';
 import { SPELLS, SPELL_ENDINGS } from './spells.js';
 import { TRICKS } from './tricks.js';
 
 const HOMES = ['humans', 'orcs', 'undead', 'frost', 'dragons'], TAKEN = ['pawn', 'knight', 'bishop', 'rook', 'queen'], ALL = [...TAKEN, 'king'];
-export const FINISHERS = { ...MOVES, ...SPELLS, ...RIDES, ...BULK }, GOOD_ENDS = { ...ENDINGS, ...SPELL_ENDINGS, ...RIDE_ENDINGS, ...BULK_ENDINGS };
+export const FINISHERS = { ...MOVES, ...SPELLS, ...RIDES, ...BULK, ...MATES }, GOOD_ENDS = { ...ENDINGS, ...SPELL_ENDINGS, ...RIDE_ENDINGS, ...BULK_ENDINGS, ...MATE_ENDINGS };
+
+/** How each piece gives checkmate. */
+const MATE_OF = { pawn: 'avatar', knight: 'ring', bishop: 'crossfire', rook: 'castle', queen: 'star', king: 'duel' };
 
 /** Each fighter's finishing move against a pawn, knight, bishop, rook and queen. */
 const MOVE_OF = {
@@ -117,8 +124,15 @@ function endOf(move, attacker, victim) {
   if (FLYING.has(move)) return end; if (victim.village.id === 'undead' && n % 2) return 'scatter'; return power && n % 5 < 2 ? power : end;
 }
 
+/** The same king leaves another way for every village that beats it. */
+function lastOf(move, attacker, victim) {
+  const i = HOMES.indexOf(attacker.village.id), n = i + HOMES.indexOf(victim.village.id), power = BY_POWER[attacker.village.powers[attacker.piece]];
+  return power && n % 2 ? power : victim.village.id === 'undead' && attacker.village.id === 'orcs' ? 'scatter' : GOOD_ENDS[move][n % 5];
+}
+
 /** The fight of two characters, as names: { answer: 'orcs pawn', trick, move, end }. Actors, or { village, piece }. */
 export function fightOf(attacker, victim) {
+  if (victim.piece === 'king') { const move = MATE_OF[attacker.piece]; return { answer: `${victim.village.id} king`, trick: null, move, end: lastOf(move, attacker, victim) }; }
   const move = MOVE_OF[attacker.village.id][attacker.piece][TAKEN.indexOf(victim.piece)];
   return { answer: `${victim.village.id} ${victim.piece}`, trick: TRICK_OF[attacker.village.id][attacker.piece][HOMES.indexOf(victim.village.id)], move, end: endOf(move, attacker, victim) };
 }

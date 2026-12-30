@@ -2,6 +2,7 @@
 // gate, a gong, drums, banners and straw men to practise on. Made of simple shapes here, without a model file.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ducking, sortOut } from './scenery.js';
 import { toon } from './toon.js';
 
 /** What a village has in villages.js, as far as a match needs it. */
@@ -17,8 +18,8 @@ class Heap {
     g.deleteAttribute('uv'); g.computeVertexNormals(); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => c[i % 3]), 3)); (glow ? this.bright : this.solid).push(g); return this;
   }
   build() {
-    const group = new THREE.Group(), solid = new THREE.Mesh(mergeGeometries(this.solid), toon({ shine: 0.06 })); solid.castShadow = solid.receiveShadow = true; group.add(solid);
-    if (this.bright.length) group.add(new THREE.Mesh(mergeGeometries(this.bright), new THREE.MeshBasicMaterial({ vertexColors: true }))); return group;
+    const group = new THREE.Group(), solid = new THREE.Mesh(mergeGeometries(this.solid), ducking(toon({ shine: 0.06 }))); solid.castShadow = solid.receiveShadow = true; group.add(solid);
+    if (this.bright.length) group.add(new THREE.Mesh(mergeGeometries(this.bright), ducking(new THREE.MeshBasicMaterial({ vertexColors: true })))); sortOut(group); return group;
   }
 }
 

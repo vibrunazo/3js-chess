@@ -7,6 +7,7 @@ import { extraClips } from './clips.js';
 import { gear } from './gear.js';
 import { remake, remakeRig } from './heroes/remake.js';
 import { remakeLand } from './lands.js';
+import { ducking, sortOut } from './scenery.js';
 import { ink, TEAM_COLOURS, toon } from './toon.js';
 
 export const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -21,8 +22,8 @@ const fetchModel = async (name) => {
 const load = (name) => { if (!cache.has(name)) cache.set(name, fetchModel(name)); return cache.get(name); };
 
 const glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-const paint = toon(), land = toon({ shine: 0.08 }), blue = toon({ color: TEAM_COLOURS.w, shine: 0.08 });
-const material = (name) => (name === 'team' ? blue : name === 'glow' ? glow : land);
+const paint = toon(), land = toon({ shine: 0.08 });
+const ground = { team: ducking(toon({ color: TEAM_COLOURS.w, shine: 0.08 })), glow: ducking(glow.clone()), paint: ducking(toon({ shine: 0.08 })) }; // an island's: see scenery.js
 
 const rigs = {}, heads = new Map();
 let props;
@@ -40,7 +41,7 @@ export async function loadBasics() {
 
 export const loadArmy = (village, pieces = Object.values(PIECES)) => Promise.all(pieces.map((p) => load(`${village}_${p}`)));
 const lands = new Map();
-export const loadIsland = (village) => { if (!lands.has(village)) lands.set(village, load(`island_${village}`).then((g) => remakeLand(village, g.scene))); return lands.get(village); };
+export const loadIsland = (village) => { if (!lands.has(village)) lands.set(village, load(`island_${village}`).then((g) => { const scene = remakeLand(village, g.scene); sortOut(scene); return scene; })); return lands.get(village); };
 
 const cast = new Map();
 /** A character with its new build and gear, made once (see heroes/). */
@@ -70,7 +71,7 @@ export async function headTop(village, piece) {
 
 export async function island(village) {
   const model = (await loadIsland(village)).clone();
-  model.traverse((o) => { if (o.isMesh) { if (!o.material.isMeshToonMaterial) o.material = material(o.material.name); o.castShadow = o.receiveShadow = true; } });
+  model.traverse((o) => { if (o.isMesh) { if (!o.material.isMeshToonMaterial) o.material = ground[o.material.name] ?? ground.paint; o.castShadow = o.receiveShadow = true; } });
   return model;
 }
 

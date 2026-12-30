@@ -1,6 +1,7 @@
 // The camera of a match: over the board, close by for a battle, shaking when something heavy lands.
 import * as THREE from 'three';
 import { ease, rand, tween } from './clock.js';
+import { sight } from './scenery.js';
 
 const PITCH = 0.98, LENS = 34; // radians above the horizon
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -65,6 +66,8 @@ export class MatchCamera {
     this.jolt *= Math.exp(-7 * dt); this.kick *= Math.exp(-9 * dt); const j = this.jolt, lens = this.lens - this.kick;
     this.cam.position.copy(this.pos); this.cam.lookAt(this.look); if (this.roll) this.cam.rotateZ(this.roll); this.#follow(dt, lens);
     const fov = this.wide > 1.001 ? Math.min(100, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(lens / 2)) * this.wide))) : lens; if (Math.abs(this.cam.fov - fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
+    // what stands in the way ducks as long as the camera is away from its place over the board
+    this.cam.getWorldDirection(sight.uAim.value).multiplyScalar(this.pos.distanceTo(this.look)).add(this.cam.position); sight.uEye.value.copy(this.cam.position); sight.uDuck.value += ((this.away ? 1 : 0) - sight.uDuck.value) * (1 - Math.exp(-12 * dt));
     if (j > 0.002) this.cam.position.add(V(rand(-j, j), rand(-j, j), rand(-j, j)));
   }
 }

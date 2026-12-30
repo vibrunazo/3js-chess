@@ -24,11 +24,12 @@ export async function throwThing(S, o, to, { seconds = 0.2, high = 0, spin = 14,
   await tween(seconds, (t) => { o.group.position.lerpVectors(from, to, t); o.group.position.y += 4 * high * t * (1 - t); if (spin) o.group.rotation[axis] = spin * t; if (trail && t > next) { next += 0.12; S.fx.sparkle(o.group.position, { n: 2, colours: trail, speed: 0.5, up: 0, gravity: 0, size: 0.07, life: 0.3 }); } }, curve);
 }
 
-/** Somebody's double in the pose of this moment; stands wherever it is put. `own`: in full colour, else a shape of one colour. */
-export function double(S, actor, { colour = '#ffffff', opacity = 0.75, own = false } = {}) {
-  const m = paint(colour, opacity, { depthWrite: false, side: THREE.FrontSide }), group = new THREE.Group(), home = actor.group.matrixWorld.clone().invert(); actor.group.updateMatrixWorld(true); home.copy(actor.group.matrixWorld).invert();
-  for (const skin of actor.skins) { const root = skin.parent, copy = cloneRigged(root); copy.traverse((o) => { if (o.isSkinnedMesh) { if (o.material === ink) o.visible = own; else if (!own) { if (o.geometry !== skin.geometry) o.visible = false; else o.material = m; } } else if (o.isMesh) o.visible = false; }); new THREE.Matrix4().multiplyMatrices(home, root.matrixWorld).decompose(copy.position, copy.quaternion, copy.scale); group.add(copy); }
-  const o = put(S, actor.at, group); o.group.rotation.y = actor.group.rotation.y; o.paint = m; const { end } = o; return { ...o, look: (at) => { o.group.rotation.y = Math.atan2(at.x - o.group.position.x, at.z - o.group.position.z); }, end() { end(); group.traverse((x) => { if (x.isSkinnedMesh) x.skeleton.dispose(); }); m.dispose(); } };
+/** Somebody's double in the pose of this moment; stands wherever it is put. `own`: in full colour, else a shape of one
+ *  colour, or in the `paint` that is given, with its ink line. pose() makes it do what the actor is doing now. */
+export function double(S, actor, { colour = '#ffffff', opacity = 0.75, own = false, paint: given = null } = {}) {
+  const m = given ?? paint(colour, opacity, { depthWrite: false, side: THREE.FrontSide }), group = new THREE.Group(), home = actor.group.matrixWorld.clone().invert(), bones = []; actor.group.updateMatrixWorld(true); home.copy(actor.group.matrixWorld).invert();
+  for (const skin of actor.skins) { const root = skin.parent, copy = cloneRigged(root), theirs = [], mine = []; root.traverse((o) => theirs.push(o)); copy.traverse((o) => mine.push(o)); theirs.forEach((o, i) => { if (i && !o.isMesh) bones.push([o, mine[i]]); }); copy.traverse((o) => { if (o.isSkinnedMesh) { if (o.material === ink) o.visible = own || !!given; else if (!own) { if (o.geometry !== skin.geometry) o.visible = false; else o.material = m; } } else if (o.isMesh) o.visible = false; }); new THREE.Matrix4().multiplyMatrices(home, root.matrixWorld).decompose(copy.position, copy.quaternion, copy.scale); group.add(copy); }
+  const o = put(S, actor.at, group); o.group.rotation.y = actor.group.rotation.y; o.paint = m; const { end } = o; return { ...o, look: (at) => { o.group.rotation.y = Math.atan2(at.x - o.group.position.x, at.z - o.group.position.z); }, pose() { for (const [from, to] of bones) { to.position.copy(from.position); to.quaternion.copy(from.quaternion); to.scale.copy(from.scale); } }, end() { end(); group.traverse((x) => { if (x.isSkinnedMesh) x.skeleton.dispose(); }); m.dispose(); } };
 }
 
 /** Crystals or rocks breaking out of the ground around a point. */
