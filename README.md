@@ -21,6 +21,8 @@ browser, on computers, tablets and phones.
 - **Beat a village and you can play as its army.** You start as the humans.
 - **Captures are fights, and every two characters have their own.** A knight takes a goblin in another way than a skeleton,
   and a dragon does it differently again: 750 fights to discover. Now and then one ends in a joke. A tap speeds them up.
+- **Checkmate is the big one.** The piece that gives it brings the king down, each kind in its own scene, and takes the crown.
+  Every village's king has a last stand of his own.
 - **Side missions.** On the training arena beside the first village, eight short lessons teach how to end a game and how to win
   a queen: mate with two rooks, a queen, one rook or two bishops, a mate in one or two moves, a pawn that becomes a queen, a
   knight's fork, a skewer and a pin. Each has three rounds. In the endings the squares where the king can still run glow red.
@@ -81,7 +83,8 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 |---|---|
 | `src/engine/` | the opponent: [p4wn](https://github.com/douglasbagnall/p4wn) with a layer that makes it play badly on purpose, in a worker |
 | `src/game/` | the map (`atlas.js` lays it out), the match, the battles; `villages.js` holds every village as data |
-| `src/game/fights/` | what fights are made of: defences, tricks, finishing moves and exits; `book.js` says which two characters get what |
+| `src/game/fights/` | what fights are made of: defences, tricks, finishing moves and exits; `mates.js` has the scenes for checkmate; `book.js` says who gets what |
+| `src/game/scenery.js` | lets trees, rocks and houses duck when they stand in front of a fight |
 | `src/game/heroes/` | turns the characters into anime fighters when they load: new builds, faces, hair, capes and weapons |
 | `src/game/anime.js`, `toon.js` | the drawn look: ink outlines, flat shading, auras, beams, speed lines, sound words |
 | `src/engine/endings.js`, `tactics.js` | solve the side missions completely, so that a hint is always right and the lone king runs as well as it should |
@@ -92,7 +95,7 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
 | `art/` | the Blender files of every character, island and prop; [its readme](art/README.md) says what they hold |
 | `tools/blender/` | the scripts that build them, and the game's models, from KayKit's parts |
 | `tools/audio/` | scripts that make the sound effects and cut the music |
-| `tools/dev/` | an automatic player and picture tools for testing; `fights.mjs` plays any fight and draws it as a strip |
+| `tools/dev/` | an automatic player and picture tools for testing; `fights.mjs` plays any fight and draws it as a strip, `mates.mjs` does it with real checkmates |
 
 [chess.js](https://github.com/jhlywa/chess.js) is the referee, and [three.js](https://threejs.org) draws it all.
 
@@ -104,7 +107,7 @@ plays them instead of the free ones, in `npm run dev` and in `npm run build:priv
    `blender -b --factory-startup --python tools/blender/build.py -- frost`
 2. Run `node tools/shrink_models.mjs` to make the models small enough for the web.
 3. Add an entry to `src/game/villages.js`: colours, strengths, how its people walk, and what their blows shine with.
-   Then its fights: in `src/game/fights/`, five defences in `answers.js`, and who does what to whom in `book.js`.
+   Then its fights: in `src/game/fights/`, five defences and the king's last stand in `answers.js`, and who does what to whom in `book.js`.
 4. Say in `src/game/heroes/cast.js` what each of the six wears and carries. While `npm run dev` runs,
    `/tools/dev/lineup.html` shows them side by side.
 5. Add its tunes to `public/audio/music/` and to the list in `src/audio.js`.

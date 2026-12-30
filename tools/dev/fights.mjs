@@ -3,7 +3,8 @@
 // PAIRS=all plays every pair without pictures and reports how long they take. EVERY=<seconds between pictures>,
 // SINCE=, UNTIL=<seconds to picture>, COLS=<pictures in a row>, FROM=d4 TO=d5, SIDE=b (black strikes), GRAND=1, NAME=<file>, OPTS=<json for battle()>,
 // CLEAR=1 plays them on squares near the edge, a different one each time (PART=1/4 a quarter of them), and measures how much of the
-// two can be seen past trees, houses and the bench; it draws the worst moments. DUCK=0 shows how it was before scenery.js.
+// two can be seen past trees, houses and the bench; it draws the worst moments. DUCK=0 shows how it was before scenery.js,
+// SEED=<number> picks other squares (the same number, the same squares), FROM= and TO= one pair of squares for all.
 // MATES=1: the victims are the kings (a single one can also be named: humans_rook>orcs_king); GRAND=1 as at the end of a game.
 // TRY=trick=lock+shield+slip plays these parts one after the other, with the pairs in turn (or move=, end=, answer=).
 export default async function run({ page, log }) {
@@ -39,8 +40,8 @@ export default async function run({ page, log }) {
   const [part, list] = (TRY ?? '').split('='), plan = list ? list.split('+').map((x, i) => [all[i % all.length], { [part]: x }]) : all.map((p) => [p, {}]);
   if (PAIRS === 'all' || KEEP === '0') o.every = 0;
   if (CLEAR) { // which part of the pairs, and where
-    const [i, n] = PART.split('/').map(Number), files = 'abcdefgh', dice = (n) => Math.floor(Math.random() * n), all = [], worst = []; o.every = 0; for (const [p, extra] of plan.filter((_, k) => k % n === i - 1)) {
-      let from, to; do { from = [dice(8), dice(8)]; const m = () => dice(2) * 2 - 1, k = 1 + dice(3), d = p.includes('knight>') ? [[m(), 2 * m()], [2 * m(), m()]][dice(2)].map((x) => x / k) : [[m(), 0], [0, m()], [m(), m()]][dice(3)]; to = [from[0] + d[0] * k, from[1] + d[1] * k]; } while (Math.min(...to) < 0 || Math.max(...to) > 7 || (Math.min(...to) > 1 && Math.max(...to) < 6)); const [f, t] = [from, to].map(([x, y]) => files[x] + (y + 1)), name = `${p} ${f}${t}`;
+    const [i, n] = PART.split('/').map(Number), files = 'abcdefgh', fixed = process.env.FROM && process.env.TO, all = []; let seed = +(process.env.SEED ?? 1); const dice = (n) => { seed = (seed * 48271) % 2147483647; return Math.floor(seed / 2147483647 * n); }, worst = []; o.every = 0; for (const [p, extra] of plan.filter((_, k) => k % n === i - 1)) {
+      let from, to; do { from = [dice(8), dice(8)]; const m = () => dice(2) * 2 - 1, k = 1 + dice(3), d = p.includes('knight>') ? [[m(), 2 * m()], [2 * m(), m()]][dice(2)].map((x) => x / k) : [[m(), 0], [0, m()], [m(), m()]][dice(3)]; to = [from[0] + d[0] * k, from[1] + d[1] * k]; } while (Math.min(...to) < 0 || Math.max(...to) > 7 || (Math.min(...to) > 1 && Math.max(...to) < 6)); const [f, t] = fixed ? [FROM, TO] : [from, to].map(([x, y]) => files[x] + (y + 1)), name = `${p} ${f}${t}`;
       const r = await page.evaluate(async ([p, o, name]) => { const r = await fight(p, o); for (const s of r.shots) (window.dark ??= []).push({ name, k: Math.min(...r.seen.map((x) => x[0])), shots: [s] }); return { bad: r.bad, seen: r.seen }; }, [p, { ...o, from: f, to: t, opts: { ...o.opts, ...extra }, clear: { every: 0.2, off: DUCK === '0' } }, name]); if (r.bad.length) log('BAD', name, r.bad.join('; ')); all.push(...r.seen.map((x) => x[0])); worst.push([Math.min(1, ...r.seen.map((x) => x[0])), name]);
     }
     worst.sort((a, b) => a[0] - b[0]); const under = (k) => `${all.filter((x) => x < k).length}`; log(`${worst.length} fights, ${all.length} moments: ${under(0.9)} with less than nine tenths of the fighters in sight, ${under(0.5)} with less than half; worst ${worst.slice(0, 6).map(([k, x]) => `${x} ${Math.round(k * 100)}%`).join(', ')}`);
