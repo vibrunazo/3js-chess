@@ -1,0 +1,27 @@
+{
+  "name": "3js-chess",
+  "version": "0.1.0",
+  "description": "A battle chess game for kids: raid villages, watch the pieces fight, win new armies.",
+  "license": "MIT-0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/",
+    "ladder": "node tools/ladder.mjs"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}

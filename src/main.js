@@ -1,0 +1,72 @@
+// Starts the game and swaps between its two screens: the map and a match.
+import * as THREE from 'three';
+import { unlock } from './audio.js';
+import { loadBasics } from './game/assets.js';
+import { Actor } from './game/actor.js';
+import { clock, dropAll, tick } from './game/clock.js';
+import { WorldMap } from './game/map.js';
+import { Match } from './game/match.js';
+import { nextStar, opponentElo, store } from './progress.js';
+import { Ui } from './ui/ui.js';
+
+// for development: ?debug&village=orcs&star=2&speed=6&joke=anvil
+const debug = new URLSearchParams(location.search);
+
+class App {
+  constructor() {
+    this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view'), antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.ui = new Ui(this, document.getElementById('ui')); this.curtain = document.getElementById('curtain'); this.ray = new THREE.Raycaster(); this.screen = null;
+    Actor.symbols = store.symbols; addEventListener('resize', () => this.resize()); this.#listen();
+    if (debug.has('debug')) { globalThis.app = this; clock.base = +(debug.get('speed') ?? 1); this.joke = debug.get('joke') ?? undefined; }
+  }
+
+  async start() {
+    await loadBasics(); let last = performance.now();
+    const frame = (now) => { requestAnimationFrame(frame); const dt = tick((now - last) / 1000); last = now; if (!this.screen) return; this.screen.update(dt); this.#pace(now); this.renderer.render(this.screen.scene, this.screen.camera); };
+    requestAnimationFrame(frame); this.resize();
+    if (debug.has('debug') && debug.get('village')) await this.attack(debug.get('village'), +(debug.get('star') ?? 0)); else await this.toMap();
+  }
+
+  /** Slow devices get fewer pixels rather than a slide show. */
+  #pace(now) {
+    this.frames = (this.frames ?? 0) + 1; this.since ??= now; if (now - this.since < 2500) return;
+    const fps = this.frames / (now - this.since) * 1000; this.frames = 0; this.since = now;
+    if (fps < 32 && this.sharp > 0.75 && !document.hidden) { this.sharp = Math.max(0.75, this.sharp * 0.8); this.resize(); }
+  }
+
+  resize() {
+    this.width = innerWidth; this.height = innerHeight; this.sharp ??= Math.min(devicePixelRatio, 2);
+    this.renderer.setPixelRatio(this.sharp); this.renderer.setSize(this.width, this.height, false); this.screen?.resize(this.width, this.height);
+  }
+
+  /** Closes the curtain, swaps the screen, opens it again. */
+  async #show(make, begin) {
+    if (this.changing) return; this.changing = true; this.curtain.classList.add('shut'); await new Promise((r) => setTimeout(r, this.screen ? 460 : 0));
+    this.screen?.close(); dropAll(); this.screen = null; this.ui.root.replaceChildren();
+    const next = make(); await next.open(); next.resize(this.width, this.height); this.screen = next; next.update(0.001); this.renderer.compile(next.scene, next.camera); this.renderer.render(next.scene, next.camera);
+    this.curtain.classList.remove('shut'); this.changing = false; begin(next);
+  }
+
+  toMap(from = null, news = false) { return this.#show(() => new WorldMap(this), (m) => m.begin(news ? from : null)).catch(this.#fail); }
+
+  /** Attacks a village; a game that was left there goes on where it was. */
+  attack(id, star = 0) {
+    const old = store.match, go = !star && old?.id === id && old.army === store.army ? old : { id, star: star || nextStar(id), elo: opponentElo(id, star || undefined) };
+    return this.#show(() => new Match(this, go), (m) => m.begin()).catch(this.#fail);
+  }
+
+  #fail = (error) => { console.error(error); this.failed = String(error?.stack ?? error); this.changing = false; };
+
+  #listen() {
+    const view = this.renderer.domElement, aim = (e) => { this.ray.setFromCamera(new THREE.Vector2(e.clientX / this.width * 2 - 1, 1 - e.clientY / this.height * 2), this.screen.camera); return this.ray.ray; };
+    addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true); let finger = null;
+    view.addEventListener('pointerdown', (e) => { if (!this.screen || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); this.down = [e.clientX, e.clientY]; this.moved = false; this.screen.press(aim(e), e.clientX); });
+    view.addEventListener('pointermove', (e) => { if (e.pointerId !== finger || !this.screen) return; if (!this.moved && Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) < 12) return; this.moved = true; this.screen.pull(aim(e), e.clientX); });
+    const up = (e) => { if (e.pointerId !== finger) return; finger = null; this.screen?.release(aim(e), e.clientX); }; view.addEventListener('pointerup', up);
+    view.addEventListener('pointercancel', (e) => { if (e.pointerId === finger) { finger = null; this.screen?.cancel(); } }); // the system took the finger: nothing was meant
+    addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
+  }
+}
+
+new App().start().catch((e) => { console.error(e); });

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.scratch/
+*.blend1
+__pycache__/
+
+# assets that may not be shared, such as sounds from paid services
+private/
+dist-private/
