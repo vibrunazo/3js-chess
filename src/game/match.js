@@ -172,7 +172,7 @@ export class Match {
     const { drill, board, show } = this, at = drill.target(this.chess), who = board.actors.get(at); if (!who) { board.mark('gate', at); const p = spot(at); sound('twinkle'); for (const size of [1.2, 2]) show.wave(p.clone().setY(TOP + 0.04), { colour: '#ffd84a', size, seconds: 0.7 }); this.fx.rise(p, { n: 26, colours: ['#fff3c4', '#ffd84a', '#ffb52e'], spread: 0.35, up: 3 }); return void await wait(0.9); }
     const eye = who.at.clone().add(new THREE.Vector3(who.at.x > 0 ? -1.3 : 1.3, 0.95, 2.5)), line = eye.clone().sub(who.at).setY(0), long = line.length(); line.normalize(); const aside = board.all.filter((x) => { const d = x.at.clone().sub(who.at).setY(0), k = d.dot(line); return x !== who && k > 0.2 && k < long + 1 && Math.sqrt(Math.max(0, d.lengthSq() - k * k)) < 0.9; }); for (const x of aside) x.group.visible = false; // nobody stands in the way
     this.app.ui.duel(true); await this.view.shot({ pos: eye, look: who.at.clone().setY(TOP + 0.7), lens: 34, roll: -0.06, seconds: 0.45 }); board.mark('aim', at); show.wave(who.at.clone().setY(TOP + 0.04), { colour: '#ff3b2f', size: 1.8 }); sound('laugh'); who.play('laugh', { fade: 0.1 }); show.word('menace', who.at.clone().add(new THREE.Vector3(0.1, 1.75, 0)), { colour: '#ff3b2f', size: 0.7, seconds: 1.1 });
-    await wait(1.15); who.idle(); for (const x of aside) x.group.visible = true; this.app.ui.duel(false); await this.view.back(0.45); clock.hurry = 1;
+    await wait(1.15); who.idle(); this.app.ui.duel(false); const back = this.view.back(0.45); await wait(0.3); for (const x of aside) x.group.visible = true; await back; clock.hurry = 1;
   }
 
   /** The end of a round of a side mission. A lost one is no defeat: the enemy laughs, and the last move can be taken back. */
