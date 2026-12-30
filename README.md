@@ -28,7 +28,7 @@ browser, on computers, tablets and phones.
 - **Coins and gear.** Captures and finished games give coins, also when you lose. Coins open treasure chests, and chests hold
   gear for your pawns: demon masks, halos, a comet's tail.
 - **No reading.** Everything is pictures and sounds; the big letters in a fight are only there to look good. Tap a piece to see
-  where it can go, or drag it.
+  where it can go, or drag it. A mark behind a piece shows through it, and can be tapped there.
 - **Gentle.** You can take moves back and ask for a hint, there is no clock, and a hopeless opponent gives up by itself.
 
 ### For grown-ups

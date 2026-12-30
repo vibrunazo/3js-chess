@@ -26,7 +26,7 @@ export class Match {
     Object.assign(this, { app, id, star, elo, drill, home: drill ? ARENA : village(id) });
     this.armies = { w: store.army, b: drill?.foe ?? id }; this.chess = drill ? new Chess(drill.fen) : new Chess(); if (pgn) try { this.chess.loadPgn(pgn); } catch { /* start afresh */ }
     this.scene = new THREE.Scene(); this.scene.background = gradient(this.home.sky); this.view = new MatchCamera(); this.camera = this.view.cam;
-    this.fx = new Fx(this.scene); this.busy = true; this.chosen = null; this.hopeless = 0; this.quiet = 0; this.earned = 0; this.over = false; this.held = this.drag = null;
+    this.fx = new Fx(this.scene); this.busy = true; this.chosen = null; this.hopeless = 0; this.quiet = 0; this.earned = 0; this.over = false; this.held = this.drag = this.again = null; this.touch = { at: 0, x: 0, y: 0 };
     this.show = new Show(this.scene, this.fx, this.view, sound); this.overlay = this.show.overlay; this.grand = 0;
     this.stage = { scene: this.scene, fx: this.fx, show: this.show, camera: this.view, sound, ui: app.ui, hideWorld: (on) => this.#hideWorld(on), step: (at) => { sound(`step_${this.home.step}`); this.fx.dust(at); } };
   }
@@ -255,13 +255,17 @@ export class Match {
 
   #let() { const a = this.chosen; this.chosen = null; this.board.unmark('chosen', 'move', 'take', 'hint'); if (a) a.power(0); if (a && !a.busy) { a.idle(); a.turn(a.home); if (this.drag) a.at.copy(spot(a.square)); } this.drag = null; }
 
-  press(ray) {
+  /** The square the chosen piece `a` should go to, by where the ray points; null for none. */
+  #goal(point, a, dropping) { return this.board.goal(point, a, new Set(this.#targets(a.square).map((m) => m.to)), dropping); }
+
+  press(ray, x, y) {
     if (this.view.away && !this.over && clock.hurry === 1) { clock.hurry = 4; return; } if (!this.mine) return;
-    const { square, floor, actor } = this.board.aim(ray), can = (s) => this.chosen && this.#targets(this.chosen.square).some((m) => m.to === s);
-    const onOwn = actor?.side === 'w', centred = floor && square && Math.hypot(floor.x - spot(square).x, floor.z - spot(square).z) < 0.36;
-    if (can(square) && (!onOwn || centred)) return void this.#move({ from: this.chosen.square, to: square });
-    if (actor?.side === 'b' && can(actor.square)) return void this.#move({ from: this.chosen.square, to: actor.square });
-    const own = onOwn ? actor : this.board.actors.get(square); if (own?.side === 'w') { if (own === this.chosen) { this.#let(); return; } if (this.#choose(own)) this.held = own; return; }
+    const point = this.board.aim(ray), { square, actor } = point, a = this.chosen, own = actor?.side === 'w' ? actor : this.board.actors.get(square), to = a && this.#goal(point, a), now = performance.now();
+    if (a && (actor === a || (own === a && !to))) { // on the chosen piece itself: the finger may be about to drag it, so what it means shows when it lifts
+      const nervous = now - this.touch.at < 300 && Math.hypot(x - this.touch.x, y - this.touch.y) < 16; this.held = a; this.again = nervous ? null : { to }; return; // a nervous double tap is one tap
+    }
+    if (to) return void this.#move({ from: a.square, to });
+    if (own?.side === 'w') { this.touch = { at: now, x, y }; if (this.#choose(own)) this.held = own; return; }
     if (own || actor) { const foe = actor ?? own; if (!foe.busy) { sound('no'); foe.act(pick(['no', 'proud'])); } } this.#let();
   }
 
@@ -272,10 +276,11 @@ export class Match {
   }
 
   /** A drag that was interrupted: the piece goes back to its square. */
-  cancel() { const a = this.held; this.held = null; if (a && this.drag) { this.drag = null; a.at.copy(spot(a.square)); a.play('charge'); } }
+  cancel() { const a = this.held; this.held = this.again = null; if (a && this.drag) { this.drag = null; a.at.copy(spot(a.square)); a.play('charge'); } }
 
   release(ray) {
-    const a = this.held; this.held = null; if (!a || !this.drag) return; this.drag = null; const { square } = this.board.aim(ray); a.at.copy(spot(a.square));
-    if (square && this.#targets(a.square).some((m) => m.to === square)) { a.at.copy(spot(a.square)); return void this.#move({ from: a.square, to: square }); } sound('drop'); a.play('charge');
+    const a = this.held, { again } = this; this.held = this.again = null; if (!a || a !== this.chosen || !this.mine) return;
+    if (!this.drag) { if (again?.to) this.#move({ from: a.square, to: again.to }); else if (again) this.#let(); return; }
+    this.drag = null; const to = this.#goal(this.board.aim(ray), a, true); a.at.copy(spot(a.square)); if (to) return void this.#move({ from: a.square, to }); sound('drop'); a.play('charge');
   }
 }
