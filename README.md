@@ -4,6 +4,8 @@ A battle chess game that plays like an action anime, for children who can't read
 each king, and watch the pieces fight it out when one takes another: sword duels, energy beams, meteor kicks. It runs in the
 browser, on computers, tablets and phones.
 
+**[Play it here: akadres.netlify.app](https://akadres.netlify.app/)**
+
 ![A bishop fires an energy beam at a goblin](docs/beam.jpg)
 
 | | |
@@ -51,6 +53,11 @@ npm run dev
 `npm run build` writes a plain website to `dist/`, which any web server can host. `npm run build:page` writes one to
 `dist-page/` for hosts that don't serve `.glb` files: it packs the models as text. `npm test` runs the tests, and
 `npm run ladder` lets the engine's strengths play each other.
+
+### On the web
+
+The game is online at <https://akadres.netlify.app/>. Netlify builds it from the `master` branch, so a push to `master` updates it.
+[docs/website.md](docs/website.md) says how that works.
 
 ### As an Android app
 
