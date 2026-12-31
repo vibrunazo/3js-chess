@@ -17,6 +17,15 @@ version before it stays online.
 
 `npm run build` and then `npm run preview` shows the same build on your own computer first.
 
+## Installing it on a tablet or phone
+
+In Chrome, open the game and choose *Install app* (or *Add to home screen*) from the menu. It then has its own icon and fills the
+screen, without the browser's bars. `public/manifest.json` asks for that; its icons are drawn from `public/icon.svg` by
+`node tools/make_icons.mjs`.
+
+An icon added before the game had that file (2026-12-31) still opens it inside the browser: remove it and install again. The
+progress stays, because it belongs to the website.
+
 ## Good to know
 
 - The website has the free (CC0) sounds. Your own sounds from `private/sounds/` are not in git, so Netlify never sees them.

@@ -20,7 +20,8 @@ export class Ui {
   #switches(...more) {
     const flip = (icon, key) => { const b = button(icon, 'small', () => b.classList.toggle('off', !toggle(key))); b.classList.toggle('off', !store[key]); return b; };
     this.corner.append(...more, flip('sound', 'sound'), flip('music', 'music'));
-    if (document.fullscreenEnabled && !globalThis.Capacitor) this.corner.append(button('full', 'small', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})));
+    const filled = !!globalThis.Capacitor || (!document.fullscreenElement && matchMedia('(display-mode: fullscreen)').matches); // the installed game (public/manifest.json) has no bars to hide
+    if (document.fullscreenEnabled && !filled) this.corner.append(button('full', 'small', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})));
   }
 
   /** One step back, for a phone's Back button (see phone.js): closes what lies over the map, or leaves the match. False when there is only the map. */

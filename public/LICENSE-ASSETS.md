@@ -1,6 +1,6 @@
 # Licence of the models, sounds, music and pictures
 
-Everything in `public/models/`, `art/`, `public/audio/`, `public/icon.svg` and `docs/` is dedicated to the public domain under
+Everything in `public/models/`, `art/`, `public/audio/`, `public/icon.svg`, the `public/icon-*.png` drawn from it and `docs/` is dedicated to the public domain under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (SPDX: `CC0-1.0`). You can copy, change and use it, also
 commercially, without asking and without credit.
 
